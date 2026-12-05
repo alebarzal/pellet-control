@@ -1,6 +1,7 @@
 import { CloudDownload } from 'lucide-react';
 import type { Route } from '../../app/router';
-import { dismissUpdatePrompt, requestAutoInstall, useAvailableUpdate, useUpdatePromptDismissed } from '../../data/update';
+import { dismissUpdatePrompt, requestAutoInstall, setAvailableUpdate, useAvailableUpdate, useUpdatePromptDismissed } from '../../data/update';
+import { useToast } from '../../ui/Toast';
 import { Dialog } from '../../ui/Dialog';
 import { Button } from '../../ui/primitives';
 import { useWhatsNewBusy } from './WhatsNew';
@@ -21,6 +22,7 @@ export function UpdatePrompt({ go }: { go: (r: Route) => void }) {
   const whatsNew = useWhatsNewBusy();
   const open = !!build && dismissed !== build.sha && !whatsNew;
   const later = () => build && dismissUpdatePrompt(build.sha);
+  const toast = useToast();
 
   return (
     <Dialog open={open} onClose={later} title="Hay una versión nueva">
@@ -35,7 +37,9 @@ export function UpdatePrompt({ go }: { go: (r: Route) => void }) {
               </span>
             </p>
           </div>
-          <p className="text-[0.9375rem] text-ink-2 text-pretty">Se descarga desde GitHub y se abre el instalador de Android. Tus datos se conservan.</p>
+          <p className="text-[0.9375rem] text-ink-2 text-pretty">
+            {build.simulated ? 'Es un aviso de prueba: al pulsar «Actualizar ahora» no se descarga nada.' : 'Se descarga desde GitHub y se abre el instalador de Android. Tus datos se conservan.'}
+          </p>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <Button
               variant="primary"
@@ -43,6 +47,11 @@ export function UpdatePrompt({ go }: { go: (r: Route) => void }) {
               className="w-full"
               onClick={() => {
                 dismissUpdatePrompt(build.sha);
+                if (build.simulated) {
+                  setAvailableUpdate(null);
+                  toast.show({ title: 'Era una prueba', body: 'No se ha descargado nada. Así se verá el aviso cuando haya una versión nueva de verdad.' });
+                  return;
+                }
                 requestAutoInstall();
                 go('configuracion');
               }}

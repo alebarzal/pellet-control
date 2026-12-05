@@ -1,5 +1,5 @@
 import { Archive, ArrowRight, CalendarClock, CloudDownload, CloudSun, Flame, Home, Package, Pencil, Plus, ShoppingBag, Tag, TriangleAlert, Wallet } from 'lucide-react';
-import { requestAutoInstall, useAvailableUpdate } from '../data/update';
+import { requestAutoInstall, setAvailableUpdate, useAvailableUpdate } from '../data/update';
 import { useCalendarPrefs } from '../data/calendar';
 import { climateForecast, currentIndoor, currentOutdoor, efficiencyModel, MIN_DAYS_FOR_MODEL } from '../domain/climate';
 import type { ReactNode } from 'react';
@@ -171,6 +171,8 @@ export function DashboardPage({ go }: PageProps) {
                 size="sm"
                 variant="primary"
                 onClick={() => {
+                  // El aviso de prueba no lleva a ningún sitio: solo se quita.
+                  if (update.simulated) return setAvailableUpdate(null);
                   requestAutoInstall();
                   go('configuracion');
                 }}

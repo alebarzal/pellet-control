@@ -30,6 +30,8 @@ export interface PublishedBuild {
   /** Cuándo se subió el APK (ISO). */
   at: string;
   sizeMb: number;
+  /** Aviso de prueba (simulado): no hay nada que descargar. */
+  simulated?: boolean;
 }
 
 /** Lee la release «latest» de GitHub. Null si aún no tiene un APK válido. */
@@ -140,13 +142,39 @@ export function useAvailableUpdate(): PublishedBuild | null {
 export function setAvailableUpdate(b: PublishedBuild | null) {
   available = b;
   try {
-    if (b) localStorage.setItem(FOUND_KEY, JSON.stringify(b));
-    else localStorage.removeItem(FOUND_KEY);
+    // Un aviso de prueba no se guarda: al volver a abrir la app ya no sale.
+    if (b && !b.simulated) localStorage.setItem(FOUND_KEY, JSON.stringify(b));
+    else if (!b) localStorage.removeItem(FOUND_KEY);
   } catch {
     /* sin almacenamiento: se volverá a mirar */
   }
   listeners.forEach((l) => l());
 }
+
+/**
+ * Simula que GitHub tiene una versión más nueva, para ver el aviso sin publicar nada.
+ * Se activa con 7 toques en la versión (Configuración) o abriendo la app con ?simular-actualizacion.
+ */
+export function simulateUpdate() {
+  const sha = Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  setAvailableUpdate({
+    sha,
+    url: `${DOWNLOAD_PREFIX}latest/PelletControl.apk`,
+    title: 'Versión de prueba · así se ve el aviso de actualización',
+    at: new Date().toISOString(),
+    sizeMb: 9.8,
+    simulated: true,
+  });
+}
+
+/** La app se abrió con ?simular-actualizacion (para probar en el navegador). */
+export const simulateFlag = () => {
+  try {
+    return new URLSearchParams(window.location.search).has('simular-actualizacion');
+  } catch {
+    return false;
+  }
+};
 
 /* Aviso emergente al entrar: «Más tarde» lo quita hasta la próxima vez que se abra la app. */
 let promptDismissed: string | null = null;

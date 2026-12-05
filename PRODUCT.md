@@ -14,4 +14,4 @@
 
 **Tono:** español de España, directo, sin jerga.
 
-**Supuestos (inferidos del brief, no confirmados):** el saco pesa 15 kg; la temporada va del 1 de octubre al 30 de abril.
+**Supuestos (inferidos del brief, no confirmados):** el saco pesa 15 kg; la temporada va del 1 de octubre al 31 de mayo (SEASON_END_MONTH_DAY en src/domain/consumption.ts).

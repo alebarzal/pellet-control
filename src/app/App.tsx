@@ -28,7 +28,7 @@ import { PhotoCheckSync } from '../features/hopper/PhotoCheckSync';
 import { UpdatePrompt } from '../features/settings/UpdatePrompt';
 import { NavEditor, openNavEditor } from '../features/nav/NavEditor';
 import { useNavLayout } from '../data/navLayout';
-import { checkUpdateQuietly } from '../data/update';
+import { checkUpdateQuietly, simulateFlag, simulateUpdate } from '../data/update';
 import { useEffect } from 'react';
 
 function Logo({ light }: { light?: boolean }) {
@@ -203,6 +203,7 @@ function Shell() {
   // Al abrir (y al volver a la app) se mira si hay versión nueva; si la hay, sale un aviso.
   useEffect(() => {
     void checkUpdateQuietly();
+    if (simulateFlag()) simulateUpdate();
     const on = () => document.visibilityState === 'visible' && void checkUpdateQuietly();
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);

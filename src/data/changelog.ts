@@ -14,6 +14,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.17',
+    date: '2026-12-05',
+    summary: 'Pestaña Consumo renovada: periodos claros, proyecciones y gráficas',
+    items: [
+      'Selector de periodo: «Este mes», «Últimos 30 días» o «Temporada». Todas las tarjetas y la gráfica principal cambian a la vez, y cada tarjeta dice de qué periodo y de cuántos días con datos sale.',
+      'El consumo semanal es lo quemado de verdad en los últimos 7 días (antes era la media × 7), con la subida o bajada frente a la semana anterior y los sacos por semana.',
+      'Mes en curso con «X de N días» y la proyección del mes en kg y euros.',
+      'Todos los costes usan el mismo precio: la media ponderada de las compras de la temporada, y la tarjeta dice cuál es.',
+      'Nuevas cifras: media diaria de la temporada, media mensual con los meses completos, coste de la temporada con su proyección hasta el 31 de mayo, comparación con la temporada anterior y kg por grado-día.',
+      'Gráficas nuevas: consumo por mes con la media y la proyección, consumo diario con la temperatura exterior, coste acumulado y un calendario de la temporada.',
+      'Un registro de varios días se reparte a partes iguales entre ellos en todas las cifras y gráficas.',
+    ],
+  },
+  {
     version: '1.16',
     date: '2026-12-05',
     summary: 'Control del cenicero: ceniza acumulada, aviso y cajón en 3D',

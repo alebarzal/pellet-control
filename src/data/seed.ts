@@ -22,7 +22,7 @@ export const defaultClimateSettings = (): ClimateSettings => ({
 /** Temporada de calefacción que contiene la fecha: del 1 de octubre al 30 de abril. */
 function currentSeason(now = new Date()): { start: string; end: string } {
   const y = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
-  return { start: `${y}-10-01`, end: `${y + 1}-04-30` };
+  return { start: `${y}-10-01`, end: `${y + 1}-05-31` };
 }
 
 /** Datos de una instalación nueva: sin registros, con ajustes por defecto editables en Configuración. */

@@ -371,10 +371,12 @@ export function consumptionPeriods(data: AppData): ConsumptionPeriod[] {
 }
 
 /**
- * Reparte cada periodo uniformemente entre sus días.
- * Para periodos por inventario (lectura a lectura) el día de inicio no se cuenta: el consumo ocurre después.
+ * Consumo por día: la única fuente de la que salen todas las métricas y gráficas de consumo.
+ * Cada periodo se reparte a partes iguales entre sus días (nunca se carga en uno solo); si dos periodos
+ * coinciden en un día, se suman. Para periodos por inventario (lectura a lectura) el día de inicio no se
+ * cuenta: el consumo ocurre después. Los días sin ningún registro no aparecen (no es lo mismo que 0 kg).
  */
-export function dailyConsumption(data: AppData): Map<string, number> {
+export function getDailyConsumption(data: AppData): Map<string, number> {
   const map = new Map<string, number>();
   for (const p of consumptionPeriods(data)) {
     const first = p.source === 'inventario' && p.end > p.start ? addDays(p.start, 1) : p.start;
@@ -386,6 +388,9 @@ export function dailyConsumption(data: AppData): Map<string, number> {
   }
   return map;
 }
+
+/** Alias del nombre antiguo. */
+export const dailyConsumption = getDailyConsumption;
 
 export interface ConsumptionStats {
   totalKg: number;
@@ -407,7 +412,7 @@ export interface ConsumptionStats {
 export const MIN_DAYS_FOR_AVERAGE = 3;
 
 export function consumptionStats(data: AppData, today = todayIso()): ConsumptionStats {
-  const daily = dailyConsumption(data);
+  const daily = getDailyConsumption(data);
   const days = [...daily.keys()].sort();
   const totalKg = [...daily.values()].reduce((s, v) => s + v, 0);
   const coveredDays = days.length;
