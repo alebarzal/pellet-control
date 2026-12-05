@@ -53,7 +53,7 @@ function SceneLoader({ visible }: { visible: boolean }) {
   );
 }
 
-export function SceneFrame({ level, storedBags, children }: { level: number; storedBags: number; children?: ReactNode }) {
+export function SceneFrame({ level, storedBags, ash = 0, children }: { level: number; storedBags: number; ash?: number; children?: ReactNode }) {
   const ok = typeof window !== 'undefined' && webglAvailable();
   const fallback = <FlatHopper level={level} />;
   const [ready, setReady] = useState(false);
@@ -62,7 +62,7 @@ export function SceneFrame({ level, storedBags, children }: { level: number; sto
       {ok ? (
         <SceneBoundary fallback={fallback}>
           <Suspense fallback={null}>
-            <BoilerScene level={level} storedBags={storedBags} onReady={() => setReady(true)} />
+            <BoilerScene level={level} storedBags={storedBags} ash={ash} onReady={() => setReady(true)} />
           </Suspense>
         </SceneBoundary>
       ) : (

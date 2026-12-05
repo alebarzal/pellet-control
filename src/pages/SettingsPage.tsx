@@ -13,6 +13,7 @@ import { openNavEditor } from '../features/nav/NavEditor';
 import { CalendarSettings } from '../features/calendar/CalendarSettings';
 import { exportData, parseImport } from '../data/repository';
 import { isValidIso, todayIso } from '../domain/dates';
+import { ASH_MODELS, defaultAshAlertKg } from '../domain/ash';
 import { useStore } from '../store/store';
 import { ConfirmDialog } from '../ui/Dialog';
 import { decimalToInput, parseDecimal, TextInput } from '../ui/fields';
@@ -26,6 +27,7 @@ export function SettingsPage(_: PageProps) {
   const [f, setF] = useState({
     boilerModel: s.boilerModel,
     hopperCapacityKg: decimalToInput(s.hopperCapacityKg),
+    ashAlertKg: decimalToInput(s.ashAlertKg ?? defaultAshAlertKg(s)),
     bagWeightKg: decimalToInput(s.bagWeightKg),
     usualPricePerBag: decimalToInput(s.usualPricePerBag),
     seasonBudget: decimalToInput(s.seasonBudget),
@@ -64,6 +66,7 @@ export function SettingsPage(_: PageProps) {
     };
     if (!f.boilerModel.trim()) err.boilerModel = 'Indica el modelo de la caldera.';
     const cap = optional(f.hopperCapacityKg, 'hopperCapacityKg', 'Indica la capacidad en kg o déjalo vacío.');
+    const ashKg = required(f.ashAlertKg, 'ashAlertKg', 'Indica los kg de pellet con los que se llena el cenicero.');
     const bag = required(f.bagWeightKg, 'bagWeightKg', 'Indica el peso del saco en kg.');
     const price = required(f.usualPricePerBag, 'usualPricePerBag', 'Indica el precio habitual.');
     const sb = optional(f.seasonBudget, 'seasonBudget', 'Indica un importe o déjalo vacío.');
@@ -79,6 +82,7 @@ export function SettingsPage(_: PageProps) {
     updateSettings({
       boilerModel: f.boilerModel.trim(),
       hopperCapacityKg: cap,
+      ashAlertKg: ashKg,
       bagWeightKg: bag,
       usualPricePerBag: price,
       seasonBudget: sb,
@@ -132,6 +136,33 @@ export function SettingsPage(_: PageProps) {
               hint="Necesaria para calcular consumo por nivel."
             />
             <TextInput label="Peso de cada saco" inputMode="decimal" suffix="kg" value={f.bagWeightKg} onChange={set('bagWeightKg')} error={errors.bagWeightKg} />
+            <div className="sm:col-span-2">
+              <TextInput
+                label="Cenicero lleno al quemar"
+                inputMode="decimal"
+                suffix="kg de pellet"
+                value={f.ashAlertKg}
+                onChange={set('ashAlertKg')}
+                error={errors.ashAlertKg}
+                hint="El mismo valor que el «Aviso de vaciado de cenicero» de la caldera. Domusa lo trae a 750 kg en la DX 18 y a 1000 kg en la DX 25 y la DX 35."
+              />
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Potencia de la caldera">
+                {ASH_MODELS.map((m) => {
+                  const on = parseDecimal(f.ashAlertKg) === m.kg;
+                  return (
+                    <button
+                      key={m.label}
+                      type="button"
+                      onClick={() => setF((x) => ({ ...x, ashAlertKg: String(m.kg) }))}
+                      aria-pressed={on}
+                      className={`h-9 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset transition-[transform,background-color,color] duration-150 active:scale-95 ${on ? 'bg-olive-soft text-forest ring-olive/30' : 'bg-surface text-ink-2 ring-line hover:text-ink'}`}
+                    >
+                      {m.label} · {m.kg} kg
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <SectionTitle>

@@ -33,7 +33,7 @@ export function createInitialData(): AppData {
     market: [],
     climate: { readings: [], outdoor: null },
     settings: {
-      boilerModel: 'Domusa Bioclass IC DX',
+      boilerModel: 'Domusa Bioclass iC DX 18',
       hopperCapacityKg: 240,
       bagWeightKg: 15,
       brands: [],

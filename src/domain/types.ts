@@ -17,6 +17,11 @@ export interface Settings {
   seasonStart: string;
   /** ISO yyyy-mm-dd */
   seasonEnd: string;
+  /**
+   * kg de pellet quemado con los que se llena el cenicero (el aviso E-43 de la caldera).
+   * Domusa Bioclass iC DX: 750 kg la DX 18 y 1000 kg la DX 25 y la DX 35. Sin valor = 1000.
+   */
+  ashAlertKg?: number;
   climate: ClimateSettings;
 }
 
@@ -101,7 +106,13 @@ export type PelletRecord =
   | InventoryRecord
   | AdjustmentRecord
   | SpendRecord
-  | CounterRecord;
+  | CounterRecord
+  | AshRecord;
+
+/** Cenicero de la caldera vaciado: desde aquí la ceniza vuelve a contar desde cero. */
+export interface AshRecord extends BaseRecord {
+  kind: 'ash';
+}
 
 /**
  * Ajuste manual de un indicador de Inicio, sin tocar los datos reales:

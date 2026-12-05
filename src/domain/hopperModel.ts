@@ -1,4 +1,5 @@
 import { consumptionStats, currentLevel, levelCategory, refillKg, sortRecords, statsData } from './calc';
+import { boilerSpec } from './boiler';
 import { efficiencyModel, hdd, outdoorByDate } from './climate';
 import { fromIso, todayIso, toIso } from './dates';
 import { autoKgPerBurnerHour } from './plug';
@@ -24,6 +25,11 @@ const LAST_SLOT_MS = 15 * 60_000;
 /** Límites razonables de una caldera doméstica (kg por hora de quemador). */
 const MIN_RATE = 0.3;
 const MAX_RATE = 8;
+/** Con el modelo de caldera conocido, el techo es lo que quema a potencia nominal (con un 25 % de margen). */
+const maxRate = (data: AppData) => {
+  const spec = boilerSpec(data.settings);
+  return spec ? spec.nominalKgPerHour * 1.25 : MAX_RATE;
+};
 
 export interface BurnRate {
   kgPerHour: number;
@@ -120,7 +126,7 @@ function burnBetween(sl: Slot[], a: number, b: number): { onH: number; covH: num
 /* ───────────── Línea de tiempo de la tolva ───────────── */
 
 /** Momento de un registro: su hora de creación si es del mismo día; si se apuntó con otra fecha, el mediodía de esa fecha. */
-function recordTime(r: PelletRecord): number {
+export function recordTime(r: PelletRecord): number {
   return toIso(new Date(r.createdAt)) === r.date ? r.createdAt : fromIso(r.date).getTime() + 12 * H;
 }
 
@@ -171,6 +177,7 @@ export function burnRate(data: AppData, now = Date.now()): BurnRate | null {
   const cap = data.settings.hopperCapacityKg;
   const sl = c.plugId ? slots(data.climate.plug ?? [], c.plugThresholdW, now) : [];
   const samples: { v: number; w: number }[] = [];
+  const top = maxRate(data);
   if (cap && sl.length) {
     let prev: Ev | null = null;
     let added = 0;
@@ -190,7 +197,7 @@ export function burnRate(data: AppData, now = Date.now()): BurnRate | null {
         if (usable && b.covH / total >= 0.8 && b.onH >= 1 && burned > 0.5) {
           const v = burned / b.onH;
           const exact = !prev.level.approximate && !e.level.approximate;
-          if (v >= MIN_RATE && v <= MAX_RATE) samples.push({ v, w: b.onH * (exact ? 1 : 0.35) });
+          if (v >= MIN_RATE && v <= top) samples.push({ v, w: b.onH * (exact ? 1 : 0.35) });
         }
       }
       prev = e;

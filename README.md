@@ -1,6 +1,6 @@
 # Pellet Control
 
-App para controlar el pellet de casa: existencias, compras, recargas de la tolva, consumo, gasto y previsiones. Pensada para una caldera Domusa Bioclass IC DX (tolva de 240 kg), pero la capacidad, el peso del saco y la temporada se configuran.
+App para controlar el pellet de casa: existencias, compras, recargas de la tolva, consumo, gasto y previsiones. Pensada para una caldera Domusa Bioclass iC DX 18 (17,6 kW, depósito de 240 kg), pero la capacidad, el peso del saco y la temporada se configuran.
 
 Funciona en el navegador y como app Android (Capacitor), y varios móviles pueden compartir los mismos datos.
 
@@ -10,6 +10,7 @@ Funciona en el navegador y como app Android (Capacitor), y varios móviles puede
 - **Compras y gasto**: precio medio por saco, gasto por mes y temporada, contador de gasto que se puede poner a cero.
 - **Consumo y estadísticas**: medias diarias y semanales, recargas de la tolva, reinicio de estadísticas sin borrar el historial.
 - **Precios**: seguimiento de fichas de producto de distintas tiendas y comparación de calidad (clase A1 / ENplus).
+- **Cenicero**: ceniza acumulada desde el último vaciado, aviso al llenarse (750 kg de pellet en la DX 18, 1000 kg en la DX 25/35, según el manual de Domusa) y cajón de cenizas en la escena 3D.
 - **Clima**: temperatura exterior (Open-Meteo) y sensores SwitchBot; previsión de consumo según el frío.
 - **Aviso de arranque** de la caldera en el móvil, por la temperatura interior o por un enchufe SwitchBot con medidor.
 - **Widget** de Android con sacos, tolva, autonomía, temperaturas y botones de compra y recarga.

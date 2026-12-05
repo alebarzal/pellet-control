@@ -26,6 +26,7 @@ const DESCRIPTIONS: Record<RecordKind, string> = {
   adjustment: 'Corrige el stock por roturas o errores.',
   spend: 'Pone el contador de gasto a una cifra o a cero.',
   counter: 'Fija un indicador de Inicio sin tocar los datos reales.',
+  ash: 'El cenicero de la caldera se ha vaciado: la ceniza vuelve a cero.',
 };
 
 export function RecordDialogsProvider({ children }: { children: ReactNode }) {

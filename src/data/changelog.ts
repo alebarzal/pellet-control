@@ -14,6 +14,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.16',
+    date: '2026-12-05',
+    summary: 'Control del cenicero: ceniza acumulada, aviso y cajón en 3D',
+    items: [
+      'Nueva tarjeta «Cenicero» en Inicio: cuánto está de lleno, la ceniza que lleva (en kg y litros aproximados) y cuándo se llenará al ritmo actual.',
+      'Cuenta el pellet quemado desde el último vaciado, igual que la caldera para su aviso E-43: en la Bioclass iC DX 18 el cenicero se llena con 750 kg de pellet (1000 kg en la DX 25 y la DX 35). Se cambia en Configuración.',
+      'La caldera queda configurada como Domusa Bioclass iC DX 18. El cálculo de la tolva descarta los kg por hora imposibles para ella: más de 4,5 kg/h, cuando a potencia nominal quema unos 3,6 kg/h.',
+      'La ceniza se calcula con el % de cenizas de la ficha de tu marca de pellet (en Precios) o con el 0,5 % de un pellet A1 normal.',
+      'Botón «Lo he vaciado hoy» para empezar a contar de nuevo. Los vaciados quedan en el Historial.',
+      'La caldera en 3D tiene ahora el cajón de cenizas, con la ceniza subiendo por el visor y un piloto verde, ámbar o rojo.',
+    ],
+  },
+  {
     version: '1.15',
     date: '2026-11-17',
     summary: 'Gasto del mes en Inicio y un solo precio por saco',

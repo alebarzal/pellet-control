@@ -1,5 +1,5 @@
 /**
- * Representación 3D aproximada de la instalación: caldera de pellets con tolva lateral,
+ * Representación 3D aproximada de la instalación: caldera de pellets con tolva lateral, cajón de cenizas,
  * sacos almacenados y pellets sueltos. No es un modelo técnico del fabricante.
  */
 import { ContactShadows, Environment, Lightformer, OrbitControls, RoundedBox } from '@react-three/drei';
@@ -130,7 +130,131 @@ function BagStack({ count }: { count: number }) {
   );
 }
 
-function Boiler({ level }: { level: number }) {
+const ASH = '#bdbab2';
+const ASH_DARK = '#6f6c66';
+
+/** Ceniza dentro del cajón: lecho gris con montículo y motas, con altura animada según lo lleno que está. */
+function AshFill({ fill, width, height, depth }: { fill: number; width: number; height: number; depth: number }) {
+  const block = useRef<THREE.Mesh>(null);
+  const mound = useRef<THREE.Mesh>(null);
+  const specks = useRef<THREE.InstancedMesh>(null);
+  const current = useRef(fill);
+  const geo = useMemo(() => new THREE.IcosahedronGeometry(0.0045, 0), []);
+  const COUNT = 140;
+  useLayoutEffect(() => {
+    const m = specks.current;
+    if (!m) return;
+    const rnd = mulberry(29);
+    const o = new THREE.Object3D();
+    const c = new THREE.Color();
+    for (let i = 0; i < COUNT; i++) {
+      // Más motas hacia el centro, donde cae la ceniza del quemador.
+      const x = (rnd() + rnd() - 1) * width * 0.48;
+      const z = (rnd() - 0.5) * depth * 0.9;
+      const bump = 1 - Math.min(1, Math.abs(x) / (width * 0.5)) ** 2;
+      o.position.set(x, bump * 0.6, z);
+      o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      o.scale.setScalar(0.6 + rnd() * 0.9);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, c.set(rnd() < 0.18 ? '#2f2d2a' : rnd() < 0.5 ? '#c9c6bd' : ASH_DARK));
+    }
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [width, depth, geo]);
+  useFrame((_, dt) => {
+    current.current = THREE.MathUtils.damp(current.current, Math.min(1, Math.max(0, fill)), 3, dt);
+    const f = current.current;
+    // El lecho sube con la ceniza; el montículo crece al principio y luego se aplana al llenarse.
+    const bed = Math.max(0.001, height * 0.82 * f);
+    const peak = height * 0.18 * Math.min(1, f * 3);
+    if (block.current) {
+      block.current.scale.y = bed;
+      block.current.position.y = bed / 2;
+      block.current.visible = f > 0.005;
+    }
+    if (mound.current) {
+      mound.current.scale.set(width / 2, Math.max(0.0005, peak), depth / 2);
+      mound.current.position.y = bed;
+      mound.current.visible = f > 0.01;
+    }
+    if (specks.current) {
+      specks.current.scale.set(1, Math.max(0.001, peak / 0.6) * 0.96, 1);
+      specks.current.position.y = bed + 0.002;
+      specks.current.visible = f > 0.03;
+    }
+  });
+  return (
+    <group>
+      <mesh ref={block} receiveShadow>
+        <boxGeometry args={[width, 1, depth]} />
+        <meshStandardMaterial color={ASH} roughness={1} />
+      </mesh>
+      <mesh ref={mound}>
+        <sphereGeometry args={[1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color={ASH} roughness={1} />
+      </mesh>
+      <instancedMesh ref={specks} args={[geo, undefined, COUNT]}>
+        <meshStandardMaterial roughness={1} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/** Cajón de cenizas en la parte baja del frente, con visor y piloto (verde, ámbar desde el 75 %, rojo lleno). */
+function AshDrawer({ fill, width, front }: { fill: number; width: number; front: number }) {
+  const h = 0.2;
+  const d = 0.07;
+  const y = 0.065 + h / 2;
+  const innerW = width - 0.16;
+  const innerH = h - 0.055;
+  const led = fill >= 1 ? '#d2553a' : fill >= 0.75 ? '#e3a43a' : '#9cc25a';
+  const frame = '#30352f';
+  return (
+    <group position={[0, y, front + d / 2]}>
+      {/* Marco del cajón */}
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * (width / 2 - 0.04), 0, 0]} castShadow>
+          <boxGeometry args={[0.08, h, d]} />
+          <meshStandardMaterial color={frame} roughness={0.5} metalness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[0, h / 2 - 0.0125, 0]} castShadow>
+        <boxGeometry args={[width, 0.025, d]} />
+        <meshStandardMaterial color={frame} roughness={0.5} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, -h / 2 + 0.0125, 0]} castShadow>
+        <boxGeometry args={[width, 0.025, d]} />
+        <meshStandardMaterial color={frame} roughness={0.5} metalness={0.2} />
+      </mesh>
+      {/* Fondo del cajón */}
+      <mesh position={[0, 0, -d / 2 + 0.002]}>
+        <planeGeometry args={[innerW, innerH]} />
+        <meshStandardMaterial color="#141613" roughness={0.95} />
+      </mesh>
+      {/* Ceniza */}
+      <group position={[0, -innerH / 2, 0]}>
+        <AshFill fill={fill} width={innerW - 0.004} height={innerH} depth={d - 0.008} />
+      </group>
+      {/* Visor */}
+      <mesh position={[0, 0, d / 2 + 0.001]}>
+        <planeGeometry args={[innerW, innerH]} />
+        <meshPhysicalMaterial color="#e3e6e2" transparent opacity={0.12} roughness={0.05} clearcoat={1} />
+      </mesh>
+      {/* Barra de cierre */}
+      <RoundedBox args={[width * 0.42, 0.016, 0.022]} radius={0.007} position={[0, h / 2 - 0.0125, d / 2 + 0.012]} castShadow>
+        <meshStandardMaterial color="#c9c5bb" metalness={0.6} roughness={0.3} />
+      </RoundedBox>
+      {/* Piloto de llenado */}
+      <mesh position={[width / 2 - 0.04, 0, d / 2 + 0.002]}>
+        <circleGeometry args={[0.011, 20]} />
+        <meshStandardMaterial color={led} emissive={led} emissiveIntensity={1.1} />
+      </mesh>
+    </group>
+  );
+}
+
+function Boiler({ level, ash }: { level: number; ash: number }) {
   const W = 0.78;
   const H = 1.42;
   const D = 0.7;
@@ -165,6 +289,8 @@ function Boiler({ level }: { level: number }) {
       <RoundedBox args={[0.04, 0.22, 0.03]} radius={0.012} position={[W / 2 - 0.1, 0.78, D / 2 + 0.02]} castShadow>
         <meshStandardMaterial color="#2b2f2b" roughness={0.4} />
       </RoundedBox>
+      {/* Cajón de cenizas */}
+      <AshDrawer fill={ash} width={W - 0.14} front={D / 2} />
       {/* Zócalo */}
       <mesh position={[0, 0.03, 0]}>
         <boxGeometry args={[W - 0.02, 0.06, D - 0.02]} />
@@ -245,14 +371,14 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
   return null;
 }
 
-export default function BoilerScene({ level, storedBags, onReady }: { level: number; storedBags: number; onReady?: () => void }) {
+export default function BoilerScene({ level, storedBags, ash = 0, onReady }: { level: number; storedBags: number; ash?: number; onReady?: () => void }) {
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
       camera={{ position: [2.1, 1.55, 3.3], fov: 32 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-      aria-label="Representación 3D aproximada de la caldera, la tolva y los sacos almacenados"
+      aria-label={`Representación 3D aproximada de la caldera, la tolva, el cenicero (${Math.round(ash * 100)} % lleno) y los sacos almacenados`}
       role="img"
     >
       <color attach="background" args={['#ede7d9']} />
@@ -277,7 +403,7 @@ export default function BoilerScene({ level, storedBags, onReady }: { level: num
       </Environment>
 
       <group position={[0.15, 0, 0]}>
-        <Boiler level={level} />
+        <Boiler level={level} ash={ash} />
         <BagStack count={storedBags} />
         <group position={[-0.55, 0, 0.82]}>
           <Pellets count={260} area={[0.16, 0.06]} pile seed={3} />

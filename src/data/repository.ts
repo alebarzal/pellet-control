@@ -54,6 +54,8 @@ function normalize(d: AppData) {
   if (!Array.isArray(d.market)) d.market = [];
   if (!d.climate || !Array.isArray(d.climate.readings)) d.climate = { readings: [], outdoor: null };
   d.settings.climate = { ...defaultClimateSettings(), ...(d.settings.climate ?? {}) };
+  // El nombre de fábrica de versiones anteriores no decía la potencia: la caldera de casa es la DX 18.
+  if (d.settings.boilerModel === 'Domusa Bioclass IC DX') d.settings.boilerModel = 'Domusa Bioclass iC DX 18';
 }
 
 /** Copia de seguridad sin las credenciales de SwitchBot. */

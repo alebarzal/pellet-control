@@ -20,6 +20,7 @@ const FILTERS: { value: 'all' | RecordKind; label: string }[] = [
   { value: 'adjustment', label: 'Ajustes' },
   { value: 'spend', label: 'Gasto' },
   { value: 'counter', label: 'Indicadores' },
+  { value: 'ash', label: 'Cenicero' },
 ];
 
 export function HistoryPage(_: PageProps) {

@@ -213,6 +213,9 @@ export function RecordForm({ kind, initial, onDone, onDelete }: Props) {
         else rec = { kind, ...base, amount: Math.round(n * 100) / 100, ...(sb !== undefined ? { bags: sb } : {}) };
         break;
       }
+      case 'ash':
+        rec = { kind, ...base };
+        break;
       case 'adjustment': {
         const b = posInt(adjBags, 'adjBags', true);
         const k = posNum(kg, 'kg', false, 'Indica los kg como número positivo.');
@@ -494,6 +497,13 @@ export function RecordForm({ kind, initial, onDone, onDelete }: Props) {
             <TextInput label="Gasto acumulado" inputMode="decimal" suffix="€" value={spendAmount} onChange={(e) => setSpendAmount(e.target.value)} error={errors.spendAmount} />
           </div>
           <TextInput label="Sacos de ese gasto" inputMode="numeric" suffix="sacos" placeholder="Opcional" value={spendBags} onChange={(e) => setSpendBags(e.target.value)} error={errors.spendBags} />
+        </>
+      )}
+
+      {kind === 'ash' && (
+        <>
+          <Note>Desde este momento la ceniza del cenicero vuelve a contar desde cero. En la caldera, pon también a 0 el «Estado del cenicero».</Note>
+          <DateInput label="Fecha" value={date} onChange={setDate} error={errors.date} />
         </>
       )}
 

@@ -1,6 +1,6 @@
 # Pellet Control — contexto de producto
 
-**Qué es:** aplicación web personal para controlar existencias, compras y consumo de pellets de una vivienda con caldera Domusa Bioclass IC DX (tolva de 240 kg / ~370 L).
+**Qué es:** aplicación web personal para controlar existencias, compras y consumo de pellets de una vivienda con caldera Domusa Bioclass iC DX 18 (17,6 kW; depósito de reserva S de 370 L / 240 kg, unas 67 h a potencia nominal ≈ 3,6 kg/h; aviso de vaciado del cenicero a los 750 kg de pellet).
 
 **Usuario:** propietario de la vivienda. La abre en el móvil o el portátil, en casa, durante la temporada de calefacción. Visitas cortas y frecuentes: ver cuánto queda, registrar una compra o una recarga en segundos, saber cuánto gasta.
 

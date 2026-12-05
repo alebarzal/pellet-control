@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarClock, CloudDownload, CloudSun, Flame, Home, Package, Pencil, Plus, ShoppingBag, Tag, TriangleAlert, Wallet } from 'lucide-react';
+import { Archive, ArrowRight, CalendarClock, CloudDownload, CloudSun, Flame, Home, Package, Pencil, Plus, ShoppingBag, Tag, TriangleAlert, Wallet } from 'lucide-react';
 import { requestAutoInstall, useAvailableUpdate } from '../data/update';
 import { useCalendarPrefs } from '../data/calendar';
 import { climateForecast, currentIndoor, currentOutdoor, efficiencyModel, MIN_DAYS_FOR_MODEL } from '../domain/climate';
@@ -11,6 +11,8 @@ import { QuickEditDialog, type QuickEditTarget } from '../features/records/Quick
 import { useState } from 'react';
 import { RecordList } from '../features/records/RecordList';
 import { SceneFrame } from '../features/scene/SceneFrame';
+import { AshPanel, ashFooter } from '../features/ash/AshPanel';
+import { ashState } from '../domain/ash';
 import {
   autonomy,
   consumptionStats,
@@ -115,6 +117,7 @@ export function DashboardPage({ go }: PageProps) {
   const today = todayIso();
   const stock = storedStock(data);
   const hopper = hopperEstimate(data);
+  const ash = ashState(data);
   const spend = purchaseSummary(sdata);
   const counter = spendCounter(data);
   const counterSpend = lastSpend(data);
@@ -196,7 +199,7 @@ export function DashboardPage({ go }: PageProps) {
       {/* Instalación */}
       <section aria-label="Instalación" className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <SceneFrame level={(hopper?.percent ?? 0) / 100} storedBags={Math.max(0, stock.bags)}>
+          <SceneFrame level={(hopper?.percent ?? 0) / 100} storedBags={Math.max(0, stock.bags)} ash={ash.fill ?? 0}>
             {/* Un único contenedor reparte el espacio: las etiquetas nunca se pisan, se encogen o bajan de línea. */}
             <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
             <div className="min-w-0 rounded-2xl bg-surface/85 px-3.5 py-2.5 shadow-soft backdrop-blur-sm">
@@ -372,10 +375,13 @@ export function DashboardPage({ go }: PageProps) {
             </Missing>
           )}
         </Metric>
+        <Metric icon={<Archive className="size-4" />} label="Cenicero" footer={ashFooter(ash)}>
+          <AshPanel ash={ash} />
+        </Metric>
         <Metric
           icon={<CloudSun className="size-4" />}
           label="Próximos 7 días según el tiempo"
-          className="sm:col-span-2 lg:col-span-3"
+          className="sm:col-span-2 lg:col-span-2"
         >
           {!climateOn ? (
             <Missing onClick={() => go('configuracion')} cta="Elegir localidad y sensores">

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ClipboardCheck, Flame, Gauge, ShoppingBag, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
+import { Archive, ArrowDownToLine, ClipboardCheck, Flame, Gauge, ShoppingBag, SlidersHorizontal, Wallet, type LucideIcon } from 'lucide-react';
 import { LEVEL_LABEL, levelCategory, refillKg } from '../../domain/calc';
 import { fmtBags, fmtDate, fmtEur, fmtKg } from '../../domain/format';
 import type { PelletRecord, RecordKind, Settings } from '../../domain/types';
@@ -12,6 +12,7 @@ export const KIND_META: Record<RecordKind, { label: string; short: string; icon:
   adjustment: { label: 'Ajuste manual', short: 'Ajuste', icon: SlidersHorizontal, tint: 'bg-sand-soft text-ink-2', fem: false },
   spend: { label: 'Ajuste de gasto', short: 'Gasto', icon: Wallet, tint: 'bg-olive-soft text-olive-strong', fem: false },
   counter: { label: 'Ajuste de indicador', short: 'Indicador', icon: SlidersHorizontal, tint: 'bg-olive-soft text-olive-strong', fem: false },
+  ash: { label: 'Vaciado del cenicero', short: 'Cenicero', icon: Archive, tint: 'bg-sand-soft text-ink-2', fem: false },
 };
 
 export interface RecordSummary {
@@ -81,6 +82,8 @@ export function describeRecord(r: PelletRecord, s: Settings): RecordSummary {
         detail: 'Desde aquí se suman los consumos nuevos',
         value: fmtKg(r.value ?? 0),
       };
+    case 'ash':
+      return { title: 'Cenicero vaciado', detail: 'Desde aquí la ceniza vuelve a contar desde cero' };
     case 'adjustment':
       return {
         title: `Ajuste de ${r.bagsDelta > 0 ? '+' : '−'}${fmtBags(Math.abs(r.bagsDelta))}`,
