@@ -4,6 +4,7 @@ import { Check, Copy, ExternalLink, Loader2, LogOut, RefreshCw, Send, Smartphone
 import { useEffect, useState } from 'react';
 import schemaSql from '../../../supabase/schema.sql?raw';
 import { prettyCode } from '../../data/sync/project';
+import { encodeInvitation } from '../../data/sync/supabase';
 import { openExternal } from '../../data/web';
 import { ConfirmDialog } from '../../ui/Dialog';
 import { TextInput } from '../../ui/fields';
@@ -155,6 +156,25 @@ export function HouseholdCard() {
     } else if (await copy(text)) toast.show({ title: 'Mensaje copiado', body: 'Pégalo en WhatsApp o en un correo.' });
   }
 
+  /**
+   * Invitación larga (con la dirección y la clave pública del proyecto) para la app Mi Hucha, que no trae
+   * el proyecto de serie: con el código de 6 dígitos solo no sabría a qué servidor conectarse.
+   */
+  async function copyForHucha() {
+    if (!cfg || !sync.invite) return;
+    const text = `Invitación de «${cfg.householdName}» para Mi Hucha (vale 24 horas y una sola vez):\n\n${encodeInvitation({ url: cfg.url, key: cfg.key, code: sync.invite.code, name: cfg.householdName })}`;
+    if (await copy(text)) {
+      toast.show({ title: 'Invitación copiada', body: 'Pégala en Mi Hucha → Ajustes → Pellet Control.' });
+      return;
+    }
+    // Sin portapapeles: se comparte y se elige «Copiar» en el menú de Android.
+    try {
+      await Share.share({ title: 'Invitación para Mi Hucha', text, dialogTitle: 'Elige «Copiar»' });
+    } catch {
+      /* cancelado */
+    }
+  }
+
   const left = hoursLeft(sync.invite?.expiresAt ?? null);
   const expired = left != null && left <= 0;
   const isShortCode = !!sync.invite && /^\d{6}$/.test(sync.invite.code);
@@ -290,6 +310,9 @@ export function HouseholdCard() {
               </Button>
               <Button icon={<RefreshCw className="size-4" />} onClick={() => void act(() => sync.rotateInvite(), 'Código nuevo creado')} disabled={busy}>
                 Código nuevo
+              </Button>
+              <Button icon={<Copy className="size-4" />} onClick={() => void copyForHucha()} disabled={expired}>
+                Copiar para Mi Hucha
               </Button>
             </div>
           </div>

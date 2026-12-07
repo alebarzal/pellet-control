@@ -14,6 +14,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.18',
+    date: '2026-12-08',
+    summary: 'Invitación para Mi Hucha',
+    items: [
+      'En Hogar, el botón «Copiar para Mi Hucha» copia una invitación completa para pegarla en Mi Hucha → Ajustes → Pellet Control. Así Mi Hucha puede leer tus compras de pellet y apartarlas del gasto del súper. Solo lee las compras: no cambia nada aquí.',
+    ],
+  },
+  {
     version: '1.17',
     date: '2026-12-05',
     summary: 'Pestaña Consumo renovada: periodos claros, proyecciones y gráficas',
