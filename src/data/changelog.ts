@@ -14,6 +14,12 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.21',
+    date: '2026-12-22',
+    summary: 'El porcentaje del cenicero, a la vista al abrirlo',
+    items: ['Al abrir el cenicero en la caldera 3D aparece cuánto está de lleno. Si aún no has apuntado ningún vaciado, pone «Sin datos».'],
+  },
+  {
     version: '1.20',
     date: '2026-12-22',
     summary: 'Notificación en el móvil cuando se llena el cenicero',

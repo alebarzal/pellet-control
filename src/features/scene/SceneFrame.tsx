@@ -57,13 +57,14 @@ function SceneLoader({ visible }: { visible: boolean }) {
 export function SceneFrame({
   level,
   storedBags,
-  ash = 0,
+  ash = null,
   lit = false,
   children,
 }: {
   level: number;
   storedBags: number;
-  ash?: number;
+  /** Parte llena del cenicero (0–1); null si aún no se puede calcular. */
+  ash?: number | null;
   /** La caldera está encendida: la llama se ve al abrir la puerta. */
   lit?: boolean;
   children?: ReactNode;

@@ -2,7 +2,7 @@
  * Escena 3D de la instalación: la caldera real (caldera.glb) con su tolva y su cenicero, y los sacos
  * guardados en palets (sacos.glb).
  */
-import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import * as THREE from 'three';
@@ -43,8 +43,9 @@ function partOf(o: THREE.Object3D | null): BoilerPart | null {
   return null;
 }
 
-function Boiler({ level, ash, lit, open, onToggle }: { level: number; ash: number; lit: boolean; open: OpenParts; onToggle: (p: BoilerPart) => void }) {
+function Boiler({ level, ash: fill, lit, open, onToggle }: { level: number; ash: number | null; lit: boolean; open: OpenParts; onToggle: (p: BoilerPart) => void }) {
   const boiler = use(loadBoiler());
+  const ash = fill ?? 0;
   const now = useRef({ level, ash, cenicero: 0, puerta: 0, tapa: 0 });
   const led = useRef<THREE.Mesh>(null);
   const drawer = useMemo(() => boiler.objeto.getObjectByName('cenicero')!, [boiler]);
@@ -92,6 +93,15 @@ function Boiler({ level, ash, lit, open, onToggle }: { level: number; ash: numbe
         <circleGeometry args={[0.009, 20]} />
         <meshStandardMaterial color={ledColor} emissive={ledColor} emissiveIntensity={1.1} />
       </mesh>
+      {/* Con el cenicero abierto, cuánto lleva, justo encima de la ceniza */}
+      {open.cenicero && (
+        <Html position={[-0.2065, 0.68, 0.54]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <p role="status" className="num flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-sm font-bold whitespace-nowrap text-ink shadow-soft">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: fill == null ? '#a8a394' : ledColor }} aria-hidden />
+            {fill == null ? 'Sin datos' : `${Math.round(fill * 100)} % lleno`}
+          </p>
+        </Html>
+      )}
     </group>
   );
 }
@@ -187,7 +197,7 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
 export default function BoilerScene({
   level,
   storedBags,
-  ash = 0,
+  ash = null,
   lit = false,
   open,
   onToggle,
@@ -195,7 +205,8 @@ export default function BoilerScene({
 }: {
   level: number;
   storedBags: number;
-  ash?: number;
+  /** Parte llena del cenicero (0–1); null si aún no se puede calcular. */
+  ash?: number | null;
   lit?: boolean;
   open: OpenParts;
   onToggle: (p: BoilerPart) => void;
@@ -207,7 +218,7 @@ export default function BoilerScene({
       dpr={[1, 2]}
       camera={{ position: [2.1, 1.55, 3.3], fov: 32 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
-      aria-label={`Caldera en 3D con la tolva al ${Math.round(level * 100)} %, el cenicero al ${Math.round(ash * 100)} % y ${Math.floor(storedBags)} sacos guardados`}
+      aria-label={`Caldera en 3D con la tolva al ${Math.round(level * 100)} %, ${ash == null ? 'el cenicero sin datos' : `el cenicero al ${Math.round(ash * 100)} %`} y ${Math.floor(storedBags)} sacos guardados`}
       role="img"
     >
       <color attach="background" args={['#ede7d9']} />
