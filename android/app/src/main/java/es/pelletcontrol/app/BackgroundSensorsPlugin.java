@@ -68,7 +68,7 @@ public class BackgroundSensorsPlugin extends Plugin {
     }
 
     /**
-     * La tarea periódica hace falta si hay sensores que leer o si hay que vigilar el aviso de foto de la tolva.
+     * La tarea periódica hace falta si hay sensores que leer o si hay que vigilar los avisos de la tolva o del cenicero.
      * Solo exige conexión cuando hay sensores.
      */
     private void schedule() {
@@ -79,9 +79,9 @@ public class BackgroundSensorsPlugin extends Plugin {
                     && (new JSONArray(p.getString("deviceIds", "[]")).length() > 0 || !p.getString("plugId", "").isEmpty());
         } catch (Exception ignored) {
         }
-        boolean photo = p.getBoolean("pcEnabled", false);
+        boolean checks = p.getBoolean("pcEnabled", false) || p.getBoolean("acEnabled", false);
         WorkManager wm = WorkManager.getInstance(getContext());
-        if (!sensors && !photo) {
+        if (!sensors && !checks) {
             wm.cancelUniqueWork(WORK);
             return;
         }
@@ -125,6 +125,34 @@ public class BackgroundSensorsPlugin extends Plugin {
     @PluginMethod
     public void testPhotoNotification(PluginCall call) {
         SensorWorker.notifyPhoto(getContext(), 70, 50);
+        call.resolve();
+    }
+
+    /** Aviso del cenicero: cuánto pellet falta por quemar hasta el porcentaje elegido y a qué ritmo. */
+    @PluginMethod
+    public void setAshCheck(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        String key = call.getString("key", "");
+        boolean was = prefs().getBoolean("acEnabled", false);
+        prefs().edit()
+                .putBoolean("acEnabled", enabled)
+                .putString("acKey", key == null ? "" : key)
+                .putFloat("acRemainingKg", num(call, "remainingKg"))
+                .putFloat("acKgPerHour", num(call, "kgPerHour"))
+                .putFloat("acKgPerDay", num(call, "kgPerDay"))
+                .putFloat("acStartKg", num(call, "burnedKg"))
+                .putFloat("acAlertKg", num(call, "alertKg"))
+                .putFloat("acBurned", 0f)
+                .putLong("acLastRun", System.currentTimeMillis())
+                .apply();
+        if (enabled != was) schedule();
+        if (enabled) SensorWorker.ensureChannel(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void testAshNotification(PluginCall call) {
+        SensorWorker.notifyAsh(getContext(), num(call, "percent"));
         call.resolve();
     }
 

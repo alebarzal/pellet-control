@@ -14,6 +14,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.20',
+    date: '2026-12-22',
+    summary: 'Notificación en el móvil cuando se llena el cenicero',
+    items: [
+      'El móvil puede avisarte cuando el cenicero llega al porcentaje que elijas (50 % de fábrica), también con la app cerrada. Actívalo en Configuración → «Aviso del cenicero».',
+      'Avisa una sola vez por vaciado: al apuntar que lo has vaciado, vuelve a contar.',
+    ],
+  },
+  {
     version: '1.19',
     date: '2026-12-22',
     summary: 'La caldera real en 3D y foto de la tolva que se nivela sola',

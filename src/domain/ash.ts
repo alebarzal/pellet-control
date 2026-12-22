@@ -1,7 +1,7 @@
 import { consumptionStats, refillKg, sortRecords, statsData } from './calc';
 import { boilerSpec, DOMUSA_DX } from './boiler';
 import { toIso } from './dates';
-import { hopperModel, recordTime } from './hopperModel';
+import { hopperModel, recordTime, type HopperModel } from './hopperModel';
 import type { AppData, AshRecord, PelletRecord, RefillRecord } from './types';
 
 /**
@@ -27,6 +27,9 @@ export const ASH_KG_PER_LITRE = 0.4;
 
 /** A partir de esta parte llena conviene vaciarlo (la caldera parpadea desde el 75 %). */
 export const ASH_WARN_FILL = 0.75;
+
+/** Porcentaje de fábrica para la notificación del móvil. */
+export const DEFAULT_ASH_NOTIFY_PCT = 50;
 
 const DAY = 24 * 3600_000;
 
@@ -153,4 +156,32 @@ export function ashState(data: AppData, now = Date.now()): AshState {
     ashLitres: ashKg / ASH_KG_PER_LITRE,
     fullAt: remaining > 0 && dailyKg != null && dailyKg > 0 ? now + (remaining / dailyKg) * DAY : null,
   };
+}
+
+/** Lo que necesita el móvil para avisar del cenicero con la app cerrada. */
+export interface AshNotifyPlan {
+  /** Identifica el aviso (vaciado y porcentaje): cada uno se envía una sola vez. */
+  key: string;
+  /** kg de pellet que faltan por quemar (0 = ya ha llegado). */
+  remainingKg: number;
+  /** kg por hora de quemador (0 si no se calcula con el enchufe). */
+  kgPerHour: number;
+  /** kg al día previstos, para cuando no hay lectura del enchufe. */
+  kgPerDay: number;
+  /** kg quemados desde el vaciado y kg con los que se llena, para decir el porcentaje en el aviso. */
+  burnedKg: number;
+  alertKg: number;
+}
+
+/**
+ * Plan del aviso en segundo plano. Si ya se ha llegado al porcentaje se devuelve igual, con 0 kg por quemar: así
+ * el aviso no se pierde cuando se cruza con la app abierta. Null si no hay vaciado apuntado o datos para calcularlo.
+ */
+export function ashNotifyPlan(s: AshState, m: HopperModel | null, percent: number): AshNotifyPlan | null {
+  if (!s.emptied || s.burnedKg == null || s.alertKg <= 0) return null;
+  const remainingKg = Math.max(0, (s.alertKg * percent) / 100 - s.burnedKg);
+  const kgPerHour = m?.method === 'quemador' && m.rate ? m.rate.kgPerHour : 0;
+  const kgPerDay = s.dailyKg ?? 0;
+  if (remainingKg > 0 && kgPerHour <= 0 && kgPerDay <= 0) return null;
+  return { key: `${s.emptied.id}:${percent}`, remainingKg, kgPerHour, kgPerDay, burnedKg: s.burnedKg, alertKg: s.alertKg };
 }

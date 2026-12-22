@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { SENSITIVITY } from '../domain/heating';
+import type { AshNotifyPlan } from '../domain/ash';
 import type { PhotoCheckPlan } from '../domain/hopperModel';
 import type { ClimateSettings, PlugReading, TempReading } from '../domain/types';
 
@@ -20,6 +21,8 @@ interface BackgroundSensorsPlugin {
   testNotification(): Promise<void>;
   setPhotoCheck(o: { enabled: boolean; key: string; remainingKg: number; kgPerHour: number; kgPerDay: number; fromPercent: number; targetPercent: number }): Promise<void>;
   testPhotoNotification(): Promise<void>;
+  setAshCheck(o: AshNotifyPlan & { enabled: boolean }): Promise<void>;
+  testAshNotification(o: { percent: number }): Promise<void>;
 }
 
 const Plugin = registerPlugin<BackgroundSensorsPlugin>('BackgroundSensors');
@@ -69,4 +72,14 @@ export async function setPhotoCheckBackground(plan: PhotoCheckPlan | null) {
 
 export async function testPhotoNotification() {
   if (backgroundAvailable()) await Plugin.testPhotoNotification();
+}
+
+/** Deja dicho al móvil cuánto pellet falta por quemar para avisar del cenicero (null = no avisar). */
+export async function setAshCheckBackground(plan: AshNotifyPlan | null) {
+  if (!backgroundAvailable()) return;
+  await Plugin.setAshCheck(plan ? { enabled: true, ...plan } : { enabled: false, key: '', remainingKg: 0, kgPerHour: 0, kgPerDay: 0, burnedKg: 0, alertKg: 0 });
+}
+
+export async function testAshNotification(percent: number) {
+  if (backgroundAvailable()) await Plugin.testAshNotification({ percent });
 }

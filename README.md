@@ -11,7 +11,7 @@ Funciona en el navegador y como app Android (Capacitor), y varios móviles puede
 - **Compras y gasto**: precio medio por saco, gasto por mes y temporada, contador de gasto que se puede poner a cero.
 - **Consumo y estadísticas**: selector de periodo (este mes, últimos 30 días, temporada), consumo real de la semana, proyección del mes y de la temporada, kg por grado-día, comparación con la temporada anterior, gráficas por mes, por día, de coste acumulado y calendario; reinicio de estadísticas sin borrar el historial.
 - **Precios**: seguimiento de fichas de producto de distintas tiendas y comparación de calidad (clase A1 / ENplus).
-- **Cenicero**: ceniza acumulada desde el último vaciado, aviso al llenarse (750 kg de pellet en la DX 18, 1000 kg en la DX 25/35, según el manual de Domusa) y cajón de cenizas que se abre en la escena 3D.
+- **Cenicero**: ceniza acumulada desde el último vaciado, aviso al llenarse (750 kg de pellet en la DX 18, 1000 kg en la DX 25/35, según el manual de Domusa) y cajón de cenizas que se abre en la escena 3D y notificación en el móvil al llegar al porcentaje elegido.
 - **Escena 3D**: modelo real de la caldera y sacos en palets (`public/caldera.glb` y `public/sacos.glb`).
 - **Clima**: temperatura exterior (Open-Meteo) y sensores SwitchBot; previsión de consumo según el frío.
 - **Aviso de arranque** de la caldera en el móvil, por la temperatura interior o por un enchufe SwitchBot con medidor.

@@ -24,6 +24,7 @@ import { ToastProvider } from '../ui/Toast';
 import { ROUTES, useRoute, type Route } from './router';
 import { BackButtonHandler } from '../features/back/BackButton';
 import { WhatsNew } from '../features/settings/WhatsNew';
+import { AshNotifySync } from '../features/ash/AshNotifySync';
 import { PhotoCheckSync } from '../features/hopper/PhotoCheckSync';
 import { UpdatePrompt } from '../features/settings/UpdatePrompt';
 import { NavEditor, openNavEditor } from '../features/nav/NavEditor';
@@ -239,6 +240,7 @@ function Shell() {
       <WhatsNew />
       <UpdatePrompt go={go} />
       <PhotoCheckSync />
+      <AshNotifySync />
       <NavEditor />
     </div>
   );

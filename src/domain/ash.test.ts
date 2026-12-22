@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleData } from '../test/fixtures';
-import { ashState, DEFAULT_ASH_PCT, pelletAshPct } from './ash';
+import { ashNotifyPlan, ashState, DEFAULT_ASH_NOTIFY_PCT, DEFAULT_ASH_PCT, pelletAshPct } from './ash';
+import { hopperModel } from './hopperModel';
 import { boilerSpec } from './boiler';
 import type { AppData, PelletRecord, PlugReading } from './types';
 
@@ -120,5 +121,40 @@ describe('caldera DX 18', () => {
   it('sin potencia en el nombre se queda en 1000 kg', () => {
     expect(boilerSpec({ boilerModel: 'Domusa Bioclass IC DX' })).toBeNull();
     expect(boilerSpec({ boilerModel: 'Domusa BioClass iC DX25' })?.ashAlertKg).toBe(1000);
+  });
+});
+
+describe('notificación del cenicero', () => {
+  const plan = (d: AppData, now: number, pct: number) => ashNotifyPlan(ashState(d, now), hopperModel(d, now), pct);
+
+  it('de fábrica avisa al 50 %', () => expect(DEFAULT_ASH_NOTIFY_PCT).toBe(50));
+
+  it('dice cuánto pellet falta por quemar hasta el porcentaje elegido', () => {
+    const d = base();
+    const emptied = ash(2, 0);
+    d.records.push(level(2, 0, 80), emptied);
+    const p = plan(d, t(4, 0), 50)!;
+    // Llenan 1000 kg y van 36: faltan 464 para el 50 %.
+    expect(p.remainingKg).toBeCloseTo(464, 0);
+    expect(p.kgPerHour).toBeCloseTo(3, 1);
+    expect(p.key).toBe(`${emptied.id}:50`);
+  });
+
+  it('si ya se ha pasado, no pierde el aviso; al vaciar es otro aviso', () => {
+    const d = base();
+    d.settings.ashAlertKg = 60;
+    d.records.push(level(2, 0, 80), ash(2, 0));
+    const p = plan(d, t(4, 0), 50)!;
+    expect(p.remainingKg).toBe(0);
+    d.records.push(ash(4, 0));
+    const q = plan(d, t(4, 1), 50)!;
+    expect(q.key).not.toBe(p.key);
+    expect(q.remainingKg).toBeGreaterThan(0);
+  });
+
+  it('sin vaciado apuntado no hay aviso', () => {
+    const d = base();
+    d.records.push(level(2, 0, 80));
+    expect(plan(d, t(4, 0), 50)).toBeNull();
   });
 });

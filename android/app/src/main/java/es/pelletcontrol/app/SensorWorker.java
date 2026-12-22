@@ -56,8 +56,9 @@ public class SensorWorker extends Worker {
         String token = p.getString("token", "");
         String secret = p.getString("secret", "");
         if (token.isEmpty() || secret.isEmpty()) {
-            // Sin sensores, la tarea solo vigila el aviso de foto de la tolva (con el consumo medio).
+            // Sin sensores, la tarea solo vigila los avisos de la tolva y del cenicero (con el consumo medio).
             photoCheck(getApplicationContext(), p, null);
+            ashCheck(getApplicationContext(), p, null);
             return Result.success();
         }
         Boolean plugOn = null;
@@ -154,6 +155,7 @@ public class SensorWorker extends Worker {
             }
             e.apply();
             photoCheck(getApplicationContext(), p, plugOn);
+            ashCheck(getApplicationContext(), p, plugOn);
             if (n > 0 || outdoorTemp != null) PelletWidget.saveTemps(getApplicationContext(), n > 0 ? sum / n : null, outdoorTemp);
         } catch (Exception ignored) {
             return Result.retry();
@@ -171,17 +173,8 @@ public class SensorWorker extends Worker {
         String key = p.getString("pcKey", "");
         if (key.isEmpty() || key.equals(p.getString("pcNotified", ""))) return;
         long now = System.currentTimeMillis();
-        double elapsedH = Math.max(0, now - p.getLong("pcLastRun", now)) / 3_600_000.0;
-        double perHour = p.getFloat("pcKgPerHour", 0f);
-        double perDay = p.getFloat("pcKgPerDay", 0f);
-        double add;
-        if (plugOn != null && perHour > 0) {
-            // Una lectura del enchufe cubre como mucho media hora, igual que en la app.
-            add = plugOn ? Math.min(elapsedH, 0.5) * perHour : 0;
-        } else {
-            add = elapsedH / 24.0 * perDay;
-        }
-        double burned = p.getFloat("pcBurned", 0f) + add;
+        double burned = p.getFloat("pcBurned", 0f)
+                + burnedSince(now, p.getLong("pcLastRun", now), p.getFloat("pcKgPerHour", 0f), p.getFloat("pcKgPerDay", 0f), plugOn);
         SharedPreferences.Editor e = p.edit().putFloat("pcBurned", (float) burned).putLong("pcLastRun", now);
         float remaining = p.getFloat("pcRemainingKg", 0f);
         if (remaining > 0 && burned >= remaining) {
@@ -189,6 +182,42 @@ public class SensorWorker extends Worker {
             e.putString("pcNotified", key);
         }
         e.apply();
+    }
+
+    /** kg quemados desde la última pasada: por el enchufe si se ha podido leer; si no, por el consumo medio. */
+    private static double burnedSince(long now, long lastRun, double perHour, double perDay, Boolean plugOn) {
+        double elapsedH = Math.max(0, now - lastRun) / 3_600_000.0;
+        // Una lectura del enchufe cubre como mucho media hora, igual que en la app.
+        if (plugOn != null && perHour > 0) return plugOn ? Math.min(elapsedH, 0.5) * perHour : 0;
+        return elapsedH / 24.0 * perDay;
+    }
+
+    /**
+     * Aviso del cenicero al llegar al porcentaje elegido. Descuenta lo quemado igual que el de la foto. Si la app
+     * ya lo calculó como alcanzado (0 kg por quemar), avisa en esta pasada. Una sola vez por vaciado y porcentaje.
+     */
+    static void ashCheck(Context ctx, SharedPreferences p, Boolean plugOn) {
+        if (!p.getBoolean("acEnabled", false)) return;
+        String key = p.getString("acKey", "");
+        float alertKg = p.getFloat("acAlertKg", 0f);
+        if (key.isEmpty() || alertKg <= 0 || key.equals(p.getString("acNotified", ""))) return;
+        long now = System.currentTimeMillis();
+        double burned = p.getFloat("acBurned", 0f)
+                + burnedSince(now, p.getLong("acLastRun", now), p.getFloat("acKgPerHour", 0f), p.getFloat("acKgPerDay", 0f), plugOn);
+        SharedPreferences.Editor e = p.edit().putFloat("acBurned", (float) burned).putLong("acLastRun", now);
+        if (burned >= p.getFloat("acRemainingKg", 0f)) {
+            notifyAsh(ctx, (p.getFloat("acStartKg", 0f) + burned) / alertKg * 100);
+            e.putString("acNotified", key);
+        }
+        e.apply();
+    }
+
+    static void notifyAsh(Context ctx, double percent) {
+        Locale es = new Locale("es", "ES");
+        long pct = Math.round(percent);
+        String title = pct >= 100 ? "El cenicero está lleno" : String.format(es, "El cenicero está al %d %%", pct);
+        String text = "Calculado con el pellet quemado desde el último vaciado. Cuando lo vacíes, apúntalo en la app para volver a contar.";
+        notify(ctx, 1003, title, text);
     }
 
     static void notifyPhoto(Context ctx, float from, float to) {
@@ -256,7 +285,7 @@ public class SensorWorker extends Worker {
     static void ensureChannel(Context ctx) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Caldera", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Avisos de la caldera y de la tolva");
+            ch.setDescription("Avisos de la caldera, de la tolva y del cenicero");
             ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
     }
