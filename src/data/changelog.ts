@@ -14,6 +14,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.19',
+    date: '2026-12-22',
+    summary: 'La caldera real en 3D y foto de la tolva que se nivela sola',
+    items: [
+      'La escena de Inicio enseña el modelo real de la caldera, con el pellet a su altura en el visor de la tolva.',
+      'Cenicero funcional: ábrelo con el botón o tocándolo y verás la ceniza que lleva. Conserva el piloto verde, ámbar o rojo. La puerta y la tapa de la tolva también se abren al tocarlas.',
+      'Los sacos guardados aparecen uno a uno, apilados en palets de 60.',
+      'Nivel con foto automático: la app encuentra el visor, endereza la foto, corrige la perspectiva y lee dónde llega el pellet, sin mover marcas.',
+      'Si no lo ve claro te lo dice en vez de inventar un nivel, y puedes corregir la lectura a mano.',
+    ],
+  },
+  {
     version: '1.18',
     date: '2026-12-08',
     summary: 'Invitación para Mi Hucha',

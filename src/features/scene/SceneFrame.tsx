@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
-import { Move3d } from 'lucide-react';
+import { Archive, Move3d } from 'lucide-react';
+import type { BoilerPart, OpenParts } from './BoilerScene';
 
 const BoilerScene = lazy(() => import('./BoilerScene'));
 
@@ -53,16 +54,31 @@ function SceneLoader({ visible }: { visible: boolean }) {
   );
 }
 
-export function SceneFrame({ level, storedBags, ash = 0, children }: { level: number; storedBags: number; ash?: number; children?: ReactNode }) {
+export function SceneFrame({
+  level,
+  storedBags,
+  ash = 0,
+  lit = false,
+  children,
+}: {
+  level: number;
+  storedBags: number;
+  ash?: number;
+  /** La caldera está encendida: la llama se ve al abrir la puerta. */
+  lit?: boolean;
+  children?: ReactNode;
+}) {
   const ok = typeof window !== 'undefined' && webglAvailable();
   const fallback = <FlatHopper level={level} />;
   const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState<OpenParts>({ cenicero: false, puerta: false, tapa: false });
+  const toggle = (p: BoilerPart) => setOpen((o) => ({ ...o, [p]: !o[p] }));
   return (
     <div className="relative h-[320px] overflow-hidden rounded-3xl bg-[#ede7d9] ring-1 ring-line/70 sm:h-[400px] lg:h-full lg:min-h-[440px]">
       {ok ? (
         <SceneBoundary fallback={fallback}>
           <Suspense fallback={null}>
-            <BoilerScene level={level} storedBags={storedBags} ash={ash} onReady={() => setReady(true)} />
+            <BoilerScene level={level} storedBags={storedBags} ash={ash} lit={lit} open={open} onToggle={toggle} onReady={() => setReady(true)} />
           </Suspense>
         </SceneBoundary>
       ) : (
@@ -70,9 +86,19 @@ export function SceneFrame({ level, storedBags, ash = 0, children }: { level: nu
       )}
       {ok && <SceneLoader visible={!ready} />}
       {children}
-      <p className="pointer-events-none absolute bottom-3 left-4 flex items-center gap-1.5 text-xs font-medium text-ink-2">
-        <Move3d className="size-3.5" aria-hidden />
-        Representación aproximada · arrastra para girar
+      {ok && ready && (
+        <button
+          type="button"
+          onClick={() => toggle('cenicero')}
+          className="absolute right-3 bottom-2.5 flex min-h-11 items-center gap-1.5 rounded-full bg-surface/85 px-4 text-[0.8125rem] font-semibold shadow-soft backdrop-blur-sm transition-transform duration-150 active:scale-95"
+        >
+          <Archive className="size-3.5 text-olive" aria-hidden />
+          {open.cenicero ? 'Cerrar cenicero' : 'Abrir cenicero'}
+        </button>
+      )}
+      <p className="pointer-events-none absolute bottom-3 left-4 flex max-w-[52%] items-center gap-1.5 text-xs font-medium text-ink-2">
+        <Move3d className="size-3.5 shrink-0" aria-hidden />
+        Arrastra para girar · toca la puerta o la tapa para abrirlas
       </p>
     </div>
   );

@@ -1,0 +1,471 @@
+/**
+ * Lee el nivel de pellet en una foto del visor de la tolva sin marcar nada a mano.
+ *
+ * 1. Busca la junta de goma negra del visor: dos bordes largos, casi verticales, con las proporciones reales
+ *    de la caldera (las mismas que caldera.glb).
+ * 2. Con el ancho del visor arriba y abajo deshace el giro y la perspectiva de la foto.
+ * 3. Recorre el visor ya enderezado y busca dónde empiezan los granos (color madera y textura). La franja
+ *    gris de polvo pegada al cristal no cuenta.
+ *
+ * Si algo no está claro devuelve el motivo: nunca se inventa un nivel.
+ */
+export interface Pixels {
+  data: Uint8ClampedArray | Uint8Array;
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type DetectFailure = 'no-window' | 'cropped' | 'no-surface';
+
+export interface WindowReading {
+  /** Nivel dentro del visor: 0 = abajo, 1 = arriba. */
+  fraction: number;
+  /** Esquinas del visor en la foto (0–1): arriba izq., arriba der., abajo der., abajo izq. */
+  corners: [Point, Point, Point, Point];
+  /** Línea del pellet en la foto (0–1), de izquierda a derecha. */
+  surface: [Point, Point];
+  /** Giro de la foto que se ha corregido, en grados. */
+  tilt: number;
+}
+
+export type DetectResult = { ok: true; reading: WindowReading } | { ok: false; reason: DetectFailure };
+
+/** Junta del visor en caldera.glb: 67 × 891 mm por fuera; el cristal empieza 5 mm más adentro. */
+const ASPECT = 0.891 / 0.067;
+const GLASS_INSET = 0.005 / 0.891;
+/** Alto al que se busca el visor y alto al que se mide. */
+const SEARCH_SIZE = 480;
+const MEASURE_SIZE = 1400;
+const MAX_SLOPE = 0.27; // ≈ 15° de giro
+const ROWS = 400;
+
+/** Color real de la chapa que rodea el visor (sRGB, relativo al verde): sirve para corregir el tono de la luz. */
+const PANEL_R = 0.93;
+const PANEL_B = 1.04;
+
+function shrink(img: Pixels, maxSide: number): Pixels {
+  const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+  if (k === 1) return img;
+  const width = Math.max(1, Math.round(img.width * k));
+  const height = Math.max(1, Math.round(img.height * k));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.floor((y * img.height) / height);
+    const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * img.height) / height));
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.floor((x * img.width) / width);
+      const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * img.width) / width));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let yy = y0; yy < y1; yy++)
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * img.width + xx) * 4;
+          r += img.data[i];
+          g += img.data[i + 1];
+          b += img.data[i + 2];
+        }
+      const n = (y1 - y0) * (x1 - x0);
+      const o = (y * width + x) * 4;
+      data[o] = r / n;
+      data[o + 1] = g / n;
+      data[o + 2] = b / n;
+      data[o + 3] = 255;
+    }
+  }
+  return { data, width, height };
+}
+
+function luma({ data, width, height }: Pixels): Float32Array {
+  const l = new Float32Array(width * height);
+  for (let i = 0; i < l.length; i++) l[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+  return l;
+}
+
+/** Contraste relativo entre dos zonas (−1 a 1): vale igual con mucha o con poca luz. */
+const contrast = (a: number, b: number) => (b - a) / (a + b + 12);
+
+interface Line {
+  /** x en la fila central y pendiente dx/dy. */
+  x: number;
+  slope: number;
+  score: number;
+}
+
+/** Tramo contiguo con más puntos (Kadane). */
+function bestRun(n: number, value: (i: number) => number) {
+  let best = 0;
+  let from = 0;
+  let to = -1;
+  let sum = 0;
+  let start = 0;
+  for (let i = 0; i < n; i++) {
+    sum += value(i);
+    if (sum <= 0) {
+      sum = 0;
+      start = i + 1;
+    } else if (sum > best) {
+      best = sum;
+      from = start;
+      to = i;
+    }
+  }
+  return { score: best, from, to };
+}
+
+/** Penalización por fila: un borde tiene que verse en más de esta parte de su recorrido. */
+const EDGE_BIAS = 0.35;
+
+function strongestLines(edge: Float32Array, w: number, h: number, sign: 1 | -1): Line[] {
+  const step = 2 / h;
+  const found: Line[] = [];
+  const mid = h / 2;
+  for (let slope = -MAX_SLOPE; slope <= MAX_SLOPE; slope += step) {
+    for (let x = 1; x < w - 1; x++) {
+      const { score } = bestRun(h, (y) => {
+        const xx = Math.round(x + slope * (y - mid));
+        return (xx < 0 || xx >= w ? 0 : edge[y * w + xx] * sign) - EDGE_BIAS;
+      });
+      if (score > h * 0.08) found.push({ x, slope, score });
+    }
+  }
+  found.sort((a, b) => b.score - a.score);
+  const kept: Line[] = [];
+  for (const l of found) {
+    if (kept.length >= 70) break;
+    if (!kept.some((k) => Math.abs(k.x - l.x) <= 2 && Math.abs(k.slope - l.slope) < 0.02)) kept.push(l);
+  }
+  return kept;
+}
+
+interface Quad {
+  left: { x: number; slope: number };
+  right: { x: number; slope: number };
+  mid: number;
+  top: number;
+  bottom: number;
+}
+
+const at = (l: { x: number; slope: number }, y: number, mid: number) => l.x + l.slope * (y - mid);
+
+function findQuad(img: Pixels): Quad | null {
+  const { width: w, height: h } = img;
+  const l = luma(img);
+  const edge = new Float32Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      edge[i] = Math.max(-1, Math.min(1, contrast(l[i - 1], l[i + 1]) / 0.16));
+    }
+  const lefts = strongestLines(edge, w, h, -1);
+  const rights = strongestLines(edge, w, h, 1);
+  const mid = h / 2;
+  let best: (Quad & { score: number }) | null = null;
+  for (const a of lefts)
+    for (const b of rights) {
+      const run = bestRun(h, (y) => {
+        const xa = Math.round(at(a, y, mid));
+        const xb = Math.round(at(b, y, mid));
+        if (xb - xa < 4 || xa < 0 || xb >= w) return -1;
+        return Math.min(-edge[y * w + xa], edge[y * w + xb]) - EDGE_BIAS * 0.6;
+      });
+      const len = run.to - run.from;
+      if (len < h * 0.2) continue;
+      const wt = at(b, run.from, mid) - at(a, run.from, mid);
+      const wb = at(b, run.to, mid) - at(a, run.to, mid);
+      if (wt < 4 || wb < 4 || wt / wb > 1.7 || wb / wt > 1.7) continue;
+      const off = Math.log(len / ((wt + wb) / 2) / ASPECT);
+      if (Math.abs(off) > 0.42) continue;
+      const score = run.score * Math.exp(-((off / 0.25) ** 2) / 2);
+      if (best && score <= best.score) continue;
+      // El visor está en medio de la chapa: a los dos lados tiene que haber la misma luz (descarta esquinas y laterales).
+      let outL = 0;
+      let outR = 0;
+      for (let i = 1; i < 12; i++) {
+        const y = Math.round(run.from + (len * i) / 12);
+        const gap = Math.max(2, ((wt + wb) / 2) * 0.35);
+        outL += l[y * w + Math.max(0, Math.round(at(a, y, mid) - gap))];
+        outR += l[y * w + Math.min(w - 1, Math.round(at(b, y, mid) + gap))];
+      }
+      if (Math.abs(contrast(outL / 11, outR / 11)) > 0.2) continue;
+      best = { left: a, right: b, mid, top: run.from, bottom: run.to, score };
+    }
+  return best && best.score > h * 0.06 ? best : null;
+}
+
+function sampler(img: Pixels) {
+  const { data, width, height } = img;
+  return (x: number, y: number, c: number) => {
+    const cx = Math.max(0, Math.min(width - 1.001, x));
+    const cy = Math.max(0, Math.min(height - 1.001, y));
+    const x0 = Math.floor(cx);
+    const y0 = Math.floor(cy);
+    const fx = cx - x0;
+    const fy = cy - y0;
+    const i = (y0 * width + x0) * 4 + c;
+    const row = width * 4;
+    return (data[i] * (1 - fx) + data[i + 4] * fx) * (1 - fy) + (data[i + row] * (1 - fx) + data[i + row + 4] * fx) * fy;
+  };
+}
+
+/** Recta x = f(y) por mínimos cuadrados, descartando dos veces los puntos que se salen. */
+function fitLine(points: Point[], mid: number) {
+  let pts = points;
+  let line = { x: 0, slope: 0 };
+  for (let pass = 0; pass < 3; pass++) {
+    const n = pts.length;
+    if (n < 12) return null;
+    let sy = 0;
+    let sx = 0;
+    for (const p of pts) {
+      sy += p.y - mid;
+      sx += p.x;
+    }
+    let syy = 0;
+    let sxy = 0;
+    for (const p of pts) {
+      syy += (p.y - mid - sy / n) ** 2;
+      sxy += (p.y - mid - sy / n) * (p.x - sx / n);
+    }
+    const slope = sxy / syy;
+    line = { slope, x: sx / n - (slope * sy) / n };
+    const errs = pts.map((p) => Math.abs(p.x - at(line, p.y, mid)));
+    const limit = Math.max(0.6, 2.2 * [...errs].sort((a, b) => a - b)[Math.floor(n / 2)]);
+    pts = pts.filter((_, i) => errs[i] <= limit);
+  }
+  return line;
+}
+
+/** Ajusta los cuatro bordes con más resolución. */
+function refine(img: Pixels, q: Quad, k: number): Quad {
+  const px = sampler(img);
+  const lum = (x: number, y: number) => 0.299 * px(x, y, 0) + 0.587 * px(x, y, 1) + 0.114 * px(x, y, 2);
+  const mid = q.mid * k;
+  let left = { x: (q.left.x + 0.5) * k, slope: q.left.slope };
+  let right = { x: (q.right.x + 0.5) * k, slope: q.right.slope };
+  let top = q.top * k;
+  let bottom = q.bottom * k;
+  const reach = 2.5 * k;
+  const side = (line: { x: number; slope: number }, sign: 1 | -1) => {
+    const pts: Point[] = [];
+    // Sin los extremos: ahí la junta es redondeada.
+    const a = top + (bottom - top) * 0.08;
+    const b = bottom - (bottom - top) * 0.08;
+    for (let i = 0; i < 160; i++) {
+      const y = a + ((b - a) * i) / 159;
+      const x = at(line, y, mid);
+      let bestV = 0.05;
+      let bestX = NaN;
+      for (let d = -reach; d <= reach; d += 0.5) {
+        const v = sign * contrast(lum(x + d - 1, y), lum(x + d + 1, y));
+        if (v > bestV) {
+          bestV = v;
+          bestX = x + d;
+        }
+      }
+      if (!Number.isNaN(bestX)) pts.push({ x: bestX, y });
+    }
+    return fitLine(pts, mid) ?? line;
+  };
+  left = side(left, -1);
+  right = side(right, 1);
+
+  const w = at(right, (top + bottom) / 2, mid) - at(left, (top + bottom) / 2, mid);
+  const band = (y: number) => {
+    const a = at(left, y, mid);
+    const b = at(right, y, mid);
+    let s = 0;
+    for (let i = 0; i < 9; i++) s += lum(a + (b - a) * (0.34 + 0.04 * i), y);
+    return s / 9;
+  };
+  const end = (y0: number, from: number, to: number, sign: 1 | -1) => {
+    let bestV = 0.04;
+    let bestY = y0;
+    for (let y = y0 + from; y <= y0 + to; y += 0.5) {
+      const v = sign * contrast((band(y - 2) + band(y - 1)) / 2, (band(y + 1) + band(y + 2)) / 2);
+      if (v > bestV) {
+        bestV = v;
+        bestY = y;
+      }
+    }
+    return bestY;
+  };
+  top = end(top, -1.1 * w, 0.6 * w, -1);
+  bottom = end(bottom, -0.6 * w, 1.1 * w, 1);
+  return { left, right, mid, top, bottom };
+}
+
+/** Color y textura de cada fila del visor enderezado, de abajo (0) a arriba. */
+function rowFeatures(img: Pixels, q: Quad, along: (v: number) => number) {
+  const px = sampler(img);
+  // Tono de la luz, medido en la chapa de los lados.
+  const panel: [number[], number[], number[]] = [[], [], []];
+  for (let i = 0; i <= 60; i++) {
+    const y = along(0.05 + (0.9 * i) / 60);
+    const a = at(q.left, y, q.mid);
+    const b = at(q.right, y, q.mid);
+    const w = b - a;
+    for (const x of [a - w * 0.55, a - w * 0.35, b + w * 0.35, b + w * 0.55]) {
+      if (x < 0 || x > img.width - 1) continue;
+      for (let c = 0; c < 3; c++) panel[c].push(px(x, y, c));
+    }
+  }
+  const median = (v: number[]) => (v.length ? v.sort((m, n) => m - n)[v.length >> 1] : 1);
+  const [pr, pg, pb] = panel.map(median);
+  const gain = (v: number) => Math.max(0.6, Math.min(1.7, v));
+  const gr = gain((PANEL_R * pg) / Math.max(1, pr));
+  const gb = gain((PANEL_B * pg) / Math.max(1, pb));
+
+  const COLS = 25;
+  const wood = new Float32Array(ROWS);
+  const texture = new Float32Array(ROWS);
+  const light = new Float32Array(ROWS);
+  let prev: Float32Array | null = null;
+  for (let r = 0; r < ROWS; r++) {
+    const y = along(GLASS_INSET * 2 + ((1 - GLASS_INSET * 4) * (r + 0.5)) / ROWS);
+    const a = at(q.left, y, q.mid);
+    const b = at(q.right, y, q.mid);
+    const lum = new Float32Array(COLS);
+    let chroma = 0;
+    let mean = 0;
+    for (let c = 0; c < COLS; c++) {
+      const x = a + (b - a) * (0.24 + (0.52 * c) / (COLS - 1));
+      const R = px(x, y, 0) * gr;
+      const G = px(x, y, 1);
+      const B = px(x, y, 2) * gb;
+      lum[c] = (R + G + B) / 3;
+      mean += lum[c] / COLS;
+      chroma += (R - B) / (R + G + B + 30) / COLS;
+    }
+    let diff = 0;
+    for (let c = 1; c < COLS; c++) diff += Math.abs(lum[c] - lum[c - 1]) + (prev ? Math.abs(lum[c] - prev[c]) : 0);
+    wood[r] = chroma;
+    light[r] = mean;
+    texture[r] = diff / (2 * (COLS - 1)) / (mean + 15);
+    prev = lum;
+  }
+  return { wood, texture, light };
+}
+
+/** Los granos tienen al menos este tono madera; el polvo, la chapa y el hueco vacío quedan por debajo. */
+const WOOD = 0.07;
+/** Textura mínima de los granos: el polvo pegado al cristal es liso. */
+const GRAIN = 0.022;
+
+/**
+ * Si la foto se hace desde arriba, sobre el borde del pellet se ve también su superficie hacia el fondo de la
+ * tolva: mismo color, pero de golpe más oscura. El nivel es el borde pegado al cristal, no el fondo.
+ */
+function frontEdge(light: Float32Array, cut: number): number {
+  const span = Math.max(5, Math.round(light.length * 0.02));
+  const mean = (a: number, b: number) => {
+    let s = 0;
+    for (let i = a; i < b; i++) s += light[i];
+    return s / Math.max(1, b - a);
+  };
+  let best = 1.22;
+  let edge = cut;
+  for (let k = 3; k <= cut - 4; k++) {
+    const above = mean(k, Math.min(cut, k + span)) + 2;
+    const jump = (mean(Math.max(0, k - span), k) + 2) / above;
+    // Todo lo de encima sigue oscuro: una mancha o una sombra suelta no es el borde.
+    if (jump > best && (mean(0, k) + 2) / (mean(k, cut) + 2) > 1.2) {
+      best = jump;
+      edge = k;
+    }
+  }
+  return edge;
+}
+
+/** Fracción del visor con pellet, o null si no se distingue. */
+function findSurface(wood: Float32Array, texture: Float32Array, light: Float32Array): number | null {
+  const n = wood.length;
+  const f = Float32Array.from(wood, (w, i) => w / 0.08 + Math.min(0.25, texture[i]) / 0.12);
+  const acc = (v: Float32Array) => {
+    const s = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) s[i + 1] = s[i] + v[i];
+    return (a: number, b: number) => (s[b] - s[a]) / Math.max(1, b - a);
+  };
+  const meanF = acc(f);
+  const meanW = acc(wood);
+  // Corte que mejor separa «granos abajo» de «sin granos arriba».
+  let best = 0;
+  let cut = -1;
+  for (let k = 4; k <= n - 4; k++) {
+    const d = meanF(0, k) - meanF(k, n);
+    const s = d > 0 ? ((k * (n - k)) / n) * d * d : 0;
+    if (s > best) {
+      best = s;
+      cut = k;
+    }
+  }
+  const near = Math.round(n * 0.08);
+  const meanT = acc(texture);
+  /** Justo debajo de k se ven granos: tono madera y textura (una capa lisa de polvo no la tiene). */
+  const grains = (k: number) => meanW(Math.max(0, k - near), k) > WOOD * 0.8 && meanT(Math.max(0, k - near), k) > GRAIN;
+  if (cut > 0) {
+    const above = meanW(cut, Math.min(n, cut + near));
+    const below = meanW(Math.max(0, cut - near), cut);
+    const jump = meanF(Math.max(0, cut - near), cut) - meanF(cut, Math.min(n, cut + near));
+    const edge = frontEdge(light, cut);
+    const clear = above < below * 0.65 && jump > 0.6;
+    if ((clear || edge < cut) && grains(edge)) return edge / n;
+  }
+  // Sin corte claro: o está lleno de granos, o no se distinguen (una tolva «vacía» no se da por buena sin verla).
+  let woody = 0;
+  for (const w of wood) if (w > WOOD) woody++;
+  if (woody > n * 0.93 && meanT(0, n) > GRAIN) {
+    const edge = frontEdge(light, n);
+    return grains(edge) ? edge / n : null;
+  }
+  return null;
+}
+
+/** Nivel que corresponde a una altura de la foto (0 = arriba, 1 = abajo), con la perspectiva ya corregida. */
+export function fractionAt({ corners: [tl, tr, br, bl] }: Pick<WindowReading, 'corners'>, y: number): number {
+  const top = (tl.y + tr.y) / 2;
+  const bottom = (bl.y + br.y) / 2;
+  const wt = tr.x - tl.x;
+  const wb = br.x - bl.x;
+  const u = (bottom - y) / (bottom - top);
+  const v = (u * wt) / ((1 - u) * wb + u * wt);
+  return Math.max(0, Math.min(1, (v - GLASS_INSET) / (1 - 2 * GLASS_INSET)));
+}
+
+export function detectLevel(photo: Pixels): DetectResult {
+  const small = shrink(photo, SEARCH_SIZE);
+  const found = findQuad(small);
+  if (!found) return { ok: false, reason: 'no-window' };
+  const big = shrink(photo, MEASURE_SIZE);
+  const q = refine(big, found, big.height / small.height);
+  const { width: W, height: H } = big;
+  if (q.top < H * 0.004 || q.bottom > H * 0.996) return { ok: false, reason: 'cropped' };
+
+  const wt = at(q.right, q.top, q.mid) - at(q.left, q.top, q.mid);
+  const wb = at(q.right, q.bottom, q.mid) - at(q.left, q.bottom, q.mid);
+  const aspect = (q.bottom - q.top) / ((wt + wb) / 2);
+  if (!(wt > 3 && wb > 3) || Math.abs(Math.log(aspect / ASPECT)) > 0.42) return { ok: false, reason: 'no-window' };
+
+  // Altura real v (0 = abajo) → fila de la foto. El extremo que se ve más estrecho está más lejos.
+  const along = (v: number) => q.bottom - (q.bottom - q.top) * ((v * wb) / (v * wb + (1 - v) * wt));
+  const { wood, texture, light } = rowFeatures(big, q, along);
+  const fraction = findSurface(wood, texture, light);
+  if (fraction == null) return { ok: false, reason: 'no-surface' };
+
+  const point = (l: { x: number; slope: number }, y: number): Point => ({ x: at(l, y, q.mid) / W, y: y / H });
+  const ys = along(GLASS_INSET + (1 - 2 * GLASS_INSET) * fraction);
+  return {
+    ok: true,
+    reading: {
+      fraction,
+      corners: [point(q.left, q.top), point(q.right, q.top), point(q.right, q.bottom), point(q.left, q.bottom)],
+      surface: [point(q.left, ys), point(q.right, ys)],
+      tilt: (Math.atan((q.left.slope + q.right.slope) / 2) * 180) / Math.PI,
+    },
+  };
+}
