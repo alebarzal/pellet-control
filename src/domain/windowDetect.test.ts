@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { detectLevel, fractionAt, type Pixels } from './windowDetect';
 
 /** Foto sintética del visor: chapa gris, junta negra con extremos redondos, granos abajo y polvo liso encima. */
-function photo(o: { level: number; tilt?: number; keystone?: number; light?: number; tint?: [number, number, number]; dust?: boolean; window?: boolean; scale?: number; gasket?: boolean; strips?: boolean }): Pixels {
+function photo(o: { level: number; tilt?: number; keystone?: number; light?: number; tint?: [number, number, number]; dust?: boolean; window?: boolean; scale?: number; gasket?: boolean; strips?: boolean; pellet?: [number, number, number] }): Pixels {
   const width = 450;
   const height = 800;
-  const { level, tilt = 0, keystone = 0, light = 1, tint = [1, 1, 1], dust = false, window = true, scale = 640, gasket = true, strips = false } = o;
+  const { level, tilt = 0, keystone = 0, light = 1, tint = [1, 1, 1], dust = false, window = true, scale = 640, gasket = true, strips = false, pellet = [150, 108, 74] } = o;
   const data = new Uint8ClampedArray(width * height * 4);
   const a = (tilt * Math.PI) / 180;
   let seed = 3;
@@ -38,7 +38,7 @@ function photo(o: { level: number; tilt?: number; keystone?: number; light?: num
         if (gasket && d > r - 0.0071) c = [32, 34, 36];
         else if ((v - 0.0071) / (1 - 0.0142) < level) {
           const g = 0.65 + 0.6 * grain[(Math.floor((u + 1) * 250) % 64) + 64 * Math.floor(v * 250)];
-          c = [150 * g, 108 * g, 74 * g];
+          c = pellet.map((v) => v * g);
         } else c = dust && v < level + 0.15 ? [150, 148, 144] : [48, 51, 54];
       }
       const i = (y * width + x) * 4;
@@ -77,6 +77,11 @@ describe('nivel leído de la foto sin marcar nada', () => {
   it('no confunde los bordes de la chapa con el visor, aunque no se vea la junta negra', () => {
     for (const l of [0.09, 0.4, 0.8]) expect(Math.abs(level(photo({ level: l, strips: true, gasket: false })).fraction - l)).toBeLessThan(0.02);
     expect(detectLevel(photo({ level: 0.5, strips: true, window: false }))).toEqual({ ok: false, reason: 'no-window' });
+  });
+
+  it('tolva casi llena con granos tan claros como la chapa', () => {
+    for (const l of [0.6, 0.8, 0.92])
+      expect(Math.abs(level(photo({ level: l, strips: true, gasket: false, pellet: [112, 84, 56] })).fraction - l)).toBeLessThan(0.02);
   });
 
   it('tolva por encima del visor: lleno', () => {

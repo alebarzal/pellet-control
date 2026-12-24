@@ -1,8 +1,9 @@
 /**
  * Lee el nivel de pellet en una foto del visor de la tolva sin marcar nada a mano.
  *
- * 1. Busca parejas de bordes largos, casi verticales, con las proporciones del visor, y se queda con la que está
- *    cerrada por arriba y por abajo: los bordes de la chapa y de la puerta siguen de largo, los del visor no.
+ * 1. Busca una mancha alargada rodeada de chapa, por brillo y por color (los granos brillan casi como la chapa,
+ *    pero no son grises). Si no aparece entera, busca parejas de bordes largos con las proporciones del visor y se
+ *    queda con la que está cerrada por arriba y por abajo: los bordes de la puerta siguen de largo, los del visor no.
  * 2. Con el ancho del visor arriba y abajo deshace el giro y la perspectiva de la foto.
  * 3. Recorre el visor ya enderezado y busca dónde empiezan los granos (color madera y textura). La franja
  *    gris de polvo pegada al cristal no cuenta.
@@ -215,6 +216,79 @@ function findQuads(img: Pixels, anySign: boolean): Quad[] {
   return kept;
 }
 
+/** Manchas alargadas que no son chapa y tienen chapa alrededor: con la tolva vacía, a medias o llena. */
+function findBlobs(img: Pixels): Quad[] {
+  const { data, width: w, height: h } = img;
+  const l = luma(img);
+  const tint = new Float32Array(w * h);
+  for (let i = 0; i < tint.length; i++) tint[i] = (data[i * 4] - data[i * 4 + 2]) / (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2] + 30);
+  // La chapa de referencia es la mediana de alrededor en la misma fila: el visor ocupa menos de la mitad.
+  const reach = Math.round(Math.min(w, h) * 0.16);
+  const mask = new Uint8Array(w * h);
+  const around = (v: Float32Array, x: number, y: number) => {
+    const s: number[] = [];
+    for (let d = -reach; d <= reach; d += 3) if (x + d >= 0 && x + d < w) s.push(v[y * w + x + d]);
+    return s.sort((a, b) => a - b)[s.length >> 1];
+  };
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (Math.abs(contrast(around(l, x, y), l[i])) > 0.12 || Math.abs(tint[i] - around(tint, x, y)) > 0.04) mask[i] = 1;
+    }
+  // Rellena los huecos de un punto entre los granos.
+  const solid = Uint8Array.from(mask);
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!mask[i] && ((mask[i - 1] && mask[i + 1]) || (mask[i - w] && mask[i + w]))) solid[i] = 1;
+    }
+  const mid = h / 2;
+  const seen = new Uint8Array(w * h);
+  const found: (Quad & { area: number })[] = [];
+  const stack: number[] = [];
+  for (let start = 0; start < seen.length; start++) {
+    if (!solid[start] || seen[start]) continue;
+    const from = new Int32Array(h).fill(w);
+    const to = new Int32Array(h).fill(-1);
+    let area = 0;
+    let top = h;
+    let bottom = 0;
+    seen[start] = 1;
+    stack.push(start);
+    while (stack.length) {
+      const i = stack.pop()!;
+      const x = i % w;
+      const y = (i - x) / w;
+      area++;
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+      from[y] = Math.min(from[y], x);
+      to[y] = Math.max(to[y], x);
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+        if (j >= 0 && j < seen.length && solid[j] && !seen[j]) {
+          seen[j] = 1;
+          stack.push(j);
+        }
+    }
+    const len = bottom - top + 1;
+    if (len < h * 0.15 || Math.abs(Math.log((len * len) / area / ASPECT)) > 0.6) continue;
+    const lefts: Point[] = [];
+    const rights: Point[] = [];
+    for (let y = Math.round(top + len * 0.08); y <= bottom - len * 0.08; y++) {
+      lefts.push({ x: from[y], y });
+      rights.push({ x: to[y], y });
+    }
+    const left = fitLine(lefts, mid);
+    const right = fitLine(rights, mid);
+    if (!left || !right || Math.abs(left.slope) > MAX_SLOPE || Math.abs(right.slope) > MAX_SLOPE) continue;
+    const cy = (top + bottom) / 2;
+    // Maciza: ocupa casi todo el hueco entre sus dos lados.
+    if (area < 0.75 * len * (at(right, cy, mid) - at(left, cy, mid) + 1)) continue;
+    found.push({ left, right, mid, top, bottom, area });
+  }
+  return found.sort((a, b) => b.area - a.area);
+}
+
 function sampler(img: Pixels) {
   const { data, width, height } = img;
   return (x: number, y: number, c: number) => {
@@ -258,8 +332,11 @@ function fitLine(points: Point[], mid: number) {
   return line;
 }
 
+/** Por manchas, por bordes que se oscurecen hacia dentro o por bordes de cualquier signo. */
+type SearchMode = 'blob' | 'dark' | 'any';
+
 /** Ajusta los cuatro bordes con más resolución. Null si no está cerrado por los dos extremos: no es el visor. */
-function refine(img: Pixels, q: Quad, k: number, anySign: boolean): Quad | null {
+function refine(img: Pixels, q: Quad, k: number, mode: SearchMode): Quad | null {
   const px = sampler(img);
   const lum = (x: number, y: number) => 0.299 * px(x, y, 0) + 0.587 * px(x, y, 1) + 0.114 * px(x, y, 2);
   const mid = q.mid * k;
@@ -280,7 +357,7 @@ function refine(img: Pixels, q: Quad, k: number, anySign: boolean): Quad | null 
       let bestX = NaN;
       for (let d = -reach; d <= reach; d += 0.5) {
         const c = contrast(lum(x + d - 1, y), lum(x + d + 1, y));
-        const v = anySign ? Math.abs(c) : sign * c;
+        const v = mode === 'dark' ? sign * c : Math.abs(c);
         if (v > bestV) {
           bestV = v;
           bestX = x + d;
@@ -290,8 +367,38 @@ function refine(img: Pixels, q: Quad, k: number, anySign: boolean): Quad | null 
     }
     return fitLine(pts, mid) ?? line;
   };
-  left = side(left, -1);
-  right = side(right, 1);
+  /** Lado de una mancha: de fuera adentro, donde deja de verse la chapa. */
+  const blobSide = (line: { x: number; slope: number }, out: 1 | -1) => {
+    const pts: Point[] = [];
+    const a = top + (bottom - top) * 0.08;
+    const b = bottom - (bottom - top) * 0.08;
+    const patch = (x: number, y: number) => {
+      const s = [0, 0, 0];
+      for (let j = -6; j <= 6; j++) for (let c = 0; c < 3; c++) s[c] += px(x + line.slope * j, y + j, c);
+      const sum = s[0] + s[1] + s[2];
+      return { l: (0.299 * s[0] + 0.587 * s[1] + 0.114 * s[2]) / 13, c: (s[0] - s[2]) / (sum + 390) };
+    };
+    for (let i = 0; i < 160; i++) {
+      const y = a + ((b - a) * i) / 159;
+      const x = at(line, y, mid);
+      const ref = [1.5, 2, 2.5].map((m) => patch(x + out * m * reach, y));
+      const l = (ref[0].l + ref[1].l + ref[2].l) / 3;
+      const c = (ref[0].c + ref[1].c + ref[2].c) / 3;
+      // Tiene que seguir sin ser chapa unos puntos más adentro: un punto suelto es ruido.
+      let run = 0;
+      for (let d = reach; d >= -reach; d -= 0.5) {
+        const p = patch(x + out * d, y);
+        run = Math.abs(contrast(l, p.l)) / 0.12 + Math.abs(p.c - c) / 0.04 > 1 ? run + 1 : 0;
+        if (run === 5) {
+          pts.push({ x: x + out * (d + 2), y });
+          break;
+        }
+      }
+    }
+    return fitLine(pts, mid) ?? line;
+  };
+  left = mode === 'blob' ? blobSide(left, -1) : side(left, -1);
+  right = mode === 'blob' ? blobSide(right, 1) : side(right, 1);
 
   const width = (y: number) => at(right, y, mid) - at(left, y, mid);
   const w = width((top + bottom) / 2);
@@ -505,16 +612,18 @@ export function fractionAt({ corners: [tl, tr, br, bl] }: Pick<WindowReading, 'c
 /** De los candidatos, el primero que de verdad es un visor (proporciones y extremos cerrados). */
 function findWindow(small: Pixels, big: Pixels): Quad | DetectFailure {
   let cropped = false;
-  for (const anySign of [false, true]) {
-    const quads = findQuads(small, anySign);
+  for (const mode of ['blob', 'dark', 'any'] as const) {
+    const quads = mode === 'blob' ? findBlobs(small) : findQuads(small, mode === 'any');
+    // Una mancha puede salir incompleta con muy poca luz: solo vale si tiene de verdad las proporciones del visor.
+    const tolerance = mode === 'blob' ? 0.15 : 0.42;
     for (const c of quads) {
-      const q = refine(big, c, big.height / small.height, anySign);
+      const q = refine(big, c, big.height / small.height, mode);
       if (!q) continue;
       const wt = at(q.right, q.top, q.mid) - at(q.left, q.top, q.mid);
       const wb = at(q.right, q.bottom, q.mid) - at(q.left, q.bottom, q.mid);
-      if (wt > 3 && wb > 3 && Math.abs(Math.log((q.bottom - q.top) / ((wt + wb) / 2) / ASPECT)) <= 0.42) return q;
+      if (wt > 3 && wb > 3 && Math.abs(Math.log((q.bottom - q.top) / ((wt + wb) / 2) / ASPECT)) <= tolerance) return q;
     }
-    if (!anySign) cropped = quads.length > 0 && isCropped(quads[0], small.height);
+    if (mode === 'dark') cropped = quads.length > 0 && isCropped(quads[0], small.height);
   }
   return cropped ? 'cropped' : 'no-window';
 }

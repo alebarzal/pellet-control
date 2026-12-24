@@ -164,7 +164,7 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
     : reading && found?.full === marks.full && found.empty === marks.empty
       ? fractionAt(reading, marks.surface)
       : windowFraction(marks.full, marks.surface, marks.empty);
-  const cal = photoCalibration(data);
+  const cal = photoCalibration(data, fraction);
   const res = fraction != null ? photoKg(fraction, cal, cap) : null;
   const percent = res?.percent ?? null;
 
@@ -322,10 +322,11 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
               {percent == null ? (manual ? 'Pon «Visor arriba» por encima de «Visor abajo».' : '') : res?.kg != null ? `≈ ${fmtKg(res.kg)} en la tolva` : ''}
             </p>
           </div>
+          {fraction != null && fraction > 0.98 && <p className="text-sm text-ink-2">El visor está lleno: puede haber más pellet por encima del que se ve.</p>}
           <p className={cx('rounded-xl px-3 py-2 text-[0.8125rem]', cal.kgPerWindow != null ? 'bg-olive-soft text-olive-strong' : 'bg-sand-soft text-ink-2')}>
             {cal.kgPerWindow != null
               ? `Calibrado con ${cal.pairs} ${cal.pairs === 1 ? 'recarga' : 'recargas'}: el visor abarca unos ${fmtKg(Math.round(cal.kgPerWindow))}.`
-              : 'Sin calibrar: se toma el visor como toda la tolva. Para afinar, haz una foto antes y otra después de tu próxima recarga (con los sacos apuntados) y la app aprenderá los kg del visor.'}
+              : 'Sin calibrar: se usan las medidas de una Bioclass DX 18. Para afinar, haz una foto antes y otra después de tu próxima recarga (con los sacos apuntados) y la app aprenderá los kg del visor.'}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
