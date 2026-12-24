@@ -13,7 +13,7 @@ import { RecordList } from '../features/records/RecordList';
 import { SceneFrame } from '../features/scene/SceneFrame';
 import { AshPanel, ashFooter } from '../features/ash/AshPanel';
 import { ashState } from '../domain/ash';
-import { photoCalibration, windowFractionOf } from '../domain/photoLevel';
+import { windowFractionOf } from '../domain/photoLevel';
 import {
   autonomy,
   consumptionStats,
@@ -204,7 +204,7 @@ export function DashboardPage({ go }: PageProps) {
         <div className="lg:col-span-8">
           <SceneFrame
             level={(hopper?.percent ?? 0) / 100}
-            windowLevel={windowFractionOf(hopper?.percent ?? 0, photoCalibration(data), data.settings.hopperCapacityKg)}
+            windowLevel={windowFractionOf(hopper?.percent ?? 0)}
             storedBags={Math.max(0, stock.bags)}
             ash={ash.fill}
             lit={!!heating.ongoing}

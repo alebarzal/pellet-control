@@ -19,7 +19,7 @@ export const CHANGELOG: Release[] = [
     summary: 'La foto y la caldera en 3D aciertan también con la tolva recién rellenada',
     items: [
       'Nivel con foto: encuentra el visor también cuando está casi lleno. Antes los granos se confundían con la chapa.',
-      'Los kg del visor se han corregido con una recarga real: abarca unos 87 kg, y también cabe pellet por encima y por debajo. Las parejas de fotos mal medidas ya no cuentan para calibrar.',
+      'El porcentaje sale ahora de los datos de fábrica del depósito (240 kg): cuenta el pellet que hay por debajo del visor y el hueco que queda por encima. Ya no se calibra con las recargas, que daban un visor demasiado grande.',
       'Al recargar, el pellet de la caldera en 3D sube lo mismo que en la real.',
     ],
   },

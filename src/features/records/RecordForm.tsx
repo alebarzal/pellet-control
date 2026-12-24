@@ -84,7 +84,7 @@ export function RecordForm({ kind, initial, onDone, onDelete }: Props) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoFraction, setPhotoFraction] = useState<number | null>(typeof i?.photo === 'number' ? (i.photo as number) : null);
   const measuredByPhoto = photoFraction != null;
-  // Si se cambia el % a mano después de la foto, la lectura deja de servir para calibrar.
+  // Si se cambia el % a mano después de la foto, ya no corresponde a lo que se vio en el visor.
   const [lastPhotoPercent, setLastPhotoPercent] = useState<number | null>(typeof i?.photo === 'number' ? (i.percent as number) : null);
 
   // Recuento

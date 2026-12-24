@@ -3,7 +3,7 @@ import { Camera as NativeCamera, CameraResultType, CameraSource } from '@capacit
 import { Camera, Hand, ImageUp, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { fmtKg } from '../../domain/format';
-import { DEFAULT_MARKS, photoCalibration, photoKg, windowFraction } from '../../domain/photoLevel';
+import { DEFAULT_MARKS, photoKg, windowFraction, windowKg } from '../../domain/photoLevel';
 import { detectLevel, fractionAt, type DetectFailure, type DetectResult } from '../../domain/windowDetect';
 import { useStore } from '../../store/store';
 import { Dialog } from '../../ui/Dialog';
@@ -76,7 +76,7 @@ export function PhotoLevelDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  /** percent: nivel de la tolva; fraction: posición en el visor (0–1), sirve para calibrar. */
+  /** percent: nivel de la tolva; fraction: posición en el visor (0–1). */
   onResult: (percent: number, fraction: number) => void;
 }) {
   return (
@@ -164,8 +164,7 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
     : reading && found?.full === marks.full && found.empty === marks.empty
       ? fractionAt(reading, marks.surface)
       : windowFraction(marks.full, marks.surface, marks.empty);
-  const cal = photoCalibration(data, fraction);
-  const res = fraction != null ? photoKg(fraction, cal, cap) : null;
+  const res = fraction != null ? photoKg(fraction, cap) : null;
   const percent = res?.percent ?? null;
 
   function pick(file: File | undefined) {
@@ -323,11 +322,11 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
             </p>
           </div>
           {fraction != null && fraction > 0.98 && <p className="text-sm text-ink-2">El visor está lleno: puede haber más pellet por encima del que se ve.</p>}
-          <p className={cx('rounded-xl px-3 py-2 text-[0.8125rem]', cal.kgPerWindow != null ? 'bg-olive-soft text-olive-strong' : 'bg-sand-soft text-ink-2')}>
-            {cal.kgPerWindow != null
-              ? `Calibrado con ${cal.pairs} ${cal.pairs === 1 ? 'recarga' : 'recargas'}: el visor abarca unos ${fmtKg(Math.round(cal.kgPerWindow))}.`
-              : 'Sin calibrar: se usan las medidas de una Bioclass DX 18. Para afinar, haz una foto antes y otra después de tu próxima recarga (con los sacos apuntados) y la app aprenderá los kg del visor.'}
-          </p>
+          {cap != null && (
+            <p className="rounded-xl bg-olive-soft px-3 py-2 text-[0.8125rem] text-olive-strong">
+              Porcentaje de toda la tolva ({fmtKg(cap)}), con las medidas de fábrica. El visor abarca unos {fmtKg(Math.round(windowKg(cap)))}: también hay pellet por debajo y cabe por encima.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="ghost" icon={<Camera className="size-4" />} onClick={() => void open('camera')}>
