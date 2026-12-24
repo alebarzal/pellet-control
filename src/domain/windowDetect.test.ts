@@ -11,7 +11,7 @@ function photo(o: { level: number; tilt?: number; keystone?: number; light?: num
   let seed = 3;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const grain = Array.from({ length: 64 * 512 }, rnd);
-  const W = 0.067 / 0.891;
+  const W = 0.054 / 0.564;
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const dx = (x - width / 2) / scale;
@@ -35,8 +35,8 @@ function photo(o: { level: number; tilt?: number; keystone?: number; light?: num
         else if (Math.abs(x + y * 0.06 - 405) < 1.5) c = [40, 43, 45];
       }
       if (window && d < r) {
-        if (gasket && d > r - 0.0056) c = [32, 34, 36];
-        else if ((v - 0.0056) / (1 - 0.0112) < level) {
+        if (gasket && d > r - 0.0071) c = [32, 34, 36];
+        else if ((v - 0.0071) / (1 - 0.0142) < level) {
           const g = 0.65 + 0.6 * grain[(Math.floor((u + 1) * 250) % 64) + 64 * Math.floor(v * 250)];
           c = [150 * g, 108 * g, 74 * g];
         } else c = dust && v < level + 0.15 ? [150, 148, 144] : [48, 51, 54];

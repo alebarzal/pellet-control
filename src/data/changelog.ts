@@ -14,6 +14,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.23',
+    date: '2026-12-24',
+    summary: 'La caldera en 3D, más fiel a la real',
+    items: [
+      'El visor de la tolva tiene las medidas reales, y el pellet aparece a la altura a la que se ve en la caldera: tiene en cuenta el que queda por debajo del visor.',
+      'Pomo a la derecha de la puerta, placa atornillada en la tolva, interior oscuro y gris de la chapa como en la caldera real.',
+      'Al tocar los sacos aparece cuántos te quedan.',
+    ],
+  },
+  {
     version: '1.22',
     date: '2026-12-24',
     summary: 'La foto de la tolva vuelve a encontrar el visor',

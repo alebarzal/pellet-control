@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialData } from '../data/seed';
-import { photoCalibration, photoKg, photoPercent, windowFraction } from './photoLevel';
+import { photoCalibration, photoKg, photoPercent, windowFraction, windowFractionOf } from './photoLevel';
 import type { AppData, NewRecord } from './types';
 
 let n = 0;
@@ -18,6 +18,14 @@ describe('nivel por foto', () => {
 
   it('sin calibrar, el visor representa toda la tolva', () => {
     expect(photoKg(0.4, { kgPerWindow: null, pairs: 0 }, 240)).toEqual({ kg: 96, percent: 40 });
+  });
+
+  it('del nivel de la tolva a la altura del pellet en el visor', () => {
+    const cal = { kgPerWindow: 187, pairs: 3 };
+    expect(windowFractionOf(photoKg(0.1, cal, 240).percent, cal, 240)).toBeCloseTo(0.1, 1);
+    expect(windowFractionOf(100, cal, 240)).toBe(1);
+    expect(windowFractionOf(10, cal, 240)).toBe(0); // por debajo del visor
+    expect(windowFractionOf(40, { kgPerWindow: null, pairs: 0 }, 240)).toBe(0.4);
   });
 
   it('calibra con una foto antes y otra después de recargar, sin ver nunca la tolva vacía', () => {

@@ -20,6 +20,17 @@ export function photoPercent(top: number, surface: number, bottom: number): numb
 /** Marcas por defecto (extremos del visor y superficie). */
 export const DEFAULT_MARKS = { full: 0.18, surface: 0.5, empty: 0.85 };
 
+/**
+ * Lo contrario de photoKg: a qué altura del visor (0 = abajo, 1 = arriba) se ve el pellet con ese nivel de tolva.
+ * 0 también si queda por debajo del visor.
+ */
+export function windowFractionOf(percent: number, cal: PhotoCalibration, capacityKg: number | null): number {
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  if (!capacityKg || !cal.kgPerWindow) return clamp(percent / 100);
+  const below = Math.max(0, capacityKg - cal.kgPerWindow);
+  return clamp(((percent / 100) * capacityKg - below) / cal.kgPerWindow);
+}
+
 /** Una foto antes y otra después de recargar deben estar como mucho a estas horas de distancia. */
 const MAX_PAIR_MS = 12 * 3600_000;
 

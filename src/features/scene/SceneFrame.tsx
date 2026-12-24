@@ -56,12 +56,16 @@ function SceneLoader({ visible }: { visible: boolean }) {
 
 export function SceneFrame({
   level,
+  windowLevel = level,
   storedBags,
   ash = null,
   lit = false,
   children,
 }: {
+  /** Nivel de la tolva (0–1). */
   level: number;
+  /** Altura del pellet en el visor (0–1). */
+  windowLevel?: number;
   storedBags: number;
   /** Parte llena del cenicero (0–1); null si aún no se puede calcular. */
   ash?: number | null;
@@ -73,13 +77,25 @@ export function SceneFrame({
   const fallback = <FlatHopper level={level} />;
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState<OpenParts>({ cenicero: false, puerta: false, tapa: false });
+  const [bagsOpen, setBagsOpen] = useState(false);
   const toggle = (p: BoilerPart) => setOpen((o) => ({ ...o, [p]: !o[p] }));
   return (
     <div className="relative h-[320px] overflow-hidden rounded-3xl bg-[#ede7d9] ring-1 ring-line/70 sm:h-[400px] lg:h-full lg:min-h-[440px]">
       {ok ? (
         <SceneBoundary fallback={fallback}>
           <Suspense fallback={null}>
-            <BoilerScene level={level} storedBags={storedBags} ash={ash} lit={lit} open={open} onToggle={toggle} onReady={() => setReady(true)} />
+            <BoilerScene
+              level={level}
+              windowLevel={windowLevel}
+              storedBags={storedBags}
+              ash={ash}
+              lit={lit}
+              open={open}
+              onToggle={toggle}
+              bagsOpen={bagsOpen}
+              onToggleBags={() => setBagsOpen((v) => !v)}
+              onReady={() => setReady(true)}
+            />
           </Suspense>
         </SceneBoundary>
       ) : (
@@ -99,7 +115,7 @@ export function SceneFrame({
       )}
       <p className="pointer-events-none absolute bottom-3 left-4 flex max-w-[52%] items-center gap-1.5 text-xs font-medium text-ink-2">
         <Move3d className="size-3.5 shrink-0" aria-hidden />
-        Arrastra para girar · toca la puerta o la tapa para abrirlas
+        Arrastra para girar · toca la puerta, la tapa o los sacos
       </p>
     </div>
   );

@@ -8,8 +8,8 @@ export const CAPAS_POR_PALET = 12;
 export const SACOS_POR_PALET = SACOS_POR_CAPA * CAPAS_POR_PALET; // 60 sacos = 900 kg
 
 const PALETS_POR_FILA = 3;
-const ALTO_PALET = 0.144;
-const ALTO_CAPA = 0.1185;
+export const ALTO_PALET = 0.144;
+export const ALTO_CAPA = 0.1185;
 const G = Math.PI / 2;
 // Cada saco: x, z, giro. Las capas se alternan para trabar la pila. Se llena de atrás hacia delante.
 const CAPAS: [number, number, number][][] = [

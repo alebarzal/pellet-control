@@ -35,9 +35,9 @@ export interface WindowReading {
 
 export type DetectResult = { ok: true; reading: WindowReading } | { ok: false; reason: DetectFailure };
 
-/** Junta del visor en caldera.glb: 67 × 891 mm por fuera; el cristal empieza 5 mm más adentro. */
-const ASPECT = 0.891 / 0.067;
-const GLASS_INSET = 0.005 / 0.891;
+/** Visor medido en la caldera real (y en caldera.glb): 54 × 564 mm por fuera; el cristal empieza 4 mm más adentro. */
+const ASPECT = 0.564 / 0.054;
+const GLASS_INSET = 0.004 / 0.564;
 /** Alto al que se busca el visor y alto al que se mide. */
 const SEARCH_SIZE = 480;
 const MEASURE_SIZE = 1400;

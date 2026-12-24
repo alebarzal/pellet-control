@@ -13,6 +13,7 @@ import { RecordList } from '../features/records/RecordList';
 import { SceneFrame } from '../features/scene/SceneFrame';
 import { AshPanel, ashFooter } from '../features/ash/AshPanel';
 import { ashState } from '../domain/ash';
+import { photoCalibration, windowFractionOf } from '../domain/photoLevel';
 import {
   autonomy,
   consumptionStats,
@@ -201,7 +202,13 @@ export function DashboardPage({ go }: PageProps) {
       {/* Instalación */}
       <section aria-label="Instalación" className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <SceneFrame level={(hopper?.percent ?? 0) / 100} storedBags={Math.max(0, stock.bags)} ash={ash.fill} lit={!!heating.ongoing}>
+          <SceneFrame
+            level={(hopper?.percent ?? 0) / 100}
+            windowLevel={windowFractionOf(hopper?.percent ?? 0, photoCalibration(data), data.settings.hopperCapacityKg)}
+            storedBags={Math.max(0, stock.bags)}
+            ash={ash.fill}
+            lit={!!heating.ongoing}
+          >
             {/* Un único contenedor reparte el espacio: las etiquetas nunca se pisan, se encogen o bajan de línea. */}
             <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
             <div className="min-w-0 rounded-2xl bg-surface/85 px-3.5 py-2.5 shadow-soft backdrop-blur-sm">

@@ -6,8 +6,9 @@ import { ContactShadows, Environment, Html, Lightformer, OrbitControls } from '@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import * as THREE from 'three';
+import { fmtBags } from '../../domain/format';
 import { cargarCaldera } from './caldera';
-import { cargarSacos, SACOS_POR_PALET } from './sacos';
+import { ALTO_CAPA, ALTO_PALET, CAPAS_POR_PALET, cargarSacos, SACOS_POR_CAPA, SACOS_POR_PALET } from './sacos';
 
 /** Separación entre palets y palets por fila, como en sacos.ts. */
 const PALLET_STEP = 1.35;
@@ -110,11 +111,31 @@ function palletColumns(bags: number) {
   return Math.min(PALLETS_PER_ROW, Math.max(1, Math.ceil(bags / SACOS_POR_PALET)));
 }
 
-/** Sacos guardados, uno a uno, en palets de 60 a la izquierda de la caldera. */
-function Bags({ count }: { count: number }) {
+/** Sacos guardados, uno a uno, en palets de 60 a la izquierda de la caldera. Al tocarlos dicen cuántos hay. */
+function Bags({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
   const bags = use(loadBags());
   useLayoutEffect(() => bags.mostrar(count), [bags, count]);
-  return <primitive object={bags.objeto} position={[PALLET_X - (palletColumns(count) - 1) * PALLET_STEP, 0, 0]} />;
+  const columns = palletColumns(count);
+  const layers = Math.min(CAPAS_POR_PALET, Math.ceil(Math.floor(count) / SACOS_POR_CAPA));
+  return (
+    <group position={[PALLET_X - (columns - 1) * PALLET_STEP, 0, 0]}>
+      <primitive
+        object={bags.objeto}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          if (e.delta <= 6) onToggle();
+        }}
+      />
+      {open && (
+        <Html position={[((columns - 1) * PALLET_STEP) / 2, ALTO_PALET + layers * ALTO_CAPA + 0.12, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <p role="status" className="num flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-sm font-bold whitespace-nowrap text-ink shadow-soft">
+            <span className="size-2 shrink-0 rounded-full bg-[#9a7444]" aria-hidden />
+            {fmtBags(count)}
+          </p>
+        </Html>
+      )}
+    </group>
+  );
 }
 
 /** Aleja la cámara lo justo para que quepan la caldera y los palets, también en formatos estrechos (móvil). */
@@ -196,20 +217,29 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
 
 export default function BoilerScene({
   level,
+  windowLevel,
   storedBags,
   ash = null,
   lit = false,
   open,
   onToggle,
+  bagsOpen,
+  onToggleBags,
   onReady,
 }: {
+  /** Nivel de la tolva (0–1). */
   level: number;
+  /** Altura del pellet en el visor (0–1): no es lo mismo, bajo el visor también hay pellet. */
+  windowLevel: number;
   storedBags: number;
   /** Parte llena del cenicero (0–1); null si aún no se puede calcular. */
   ash?: number | null;
   lit?: boolean;
   open: OpenParts;
   onToggle: (p: BoilerPart) => void;
+  /** Se ve cuántos sacos hay. */
+  bagsOpen: boolean;
+  onToggleBags: () => void;
   onReady?: () => void;
 }) {
   return (
@@ -243,8 +273,8 @@ export default function BoilerScene({
       </Environment>
 
       <Suspense fallback={null}>
-        <Boiler level={level} ash={ash} lit={lit} open={open} onToggle={onToggle} />
-        <Bags count={storedBags} />
+        <Boiler level={windowLevel} ash={ash} lit={lit} open={open} onToggle={onToggle} />
+        <Bags count={storedBags} open={bagsOpen} onToggle={onToggleBags} />
         <ReadySignal onReady={onReady} />
       </Suspense>
 
