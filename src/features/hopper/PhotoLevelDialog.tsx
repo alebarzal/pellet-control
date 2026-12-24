@@ -154,6 +154,9 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
   }
 
   const reading = analysis.state === 'done' && analysis.result.ok ? analysis.result.reading : null;
+  /** Por qué no hay lectura. Va debajo de la foto, junto al resultado: arriba queda oculto al desplazar el diálogo. */
+  const failure =
+    analysis.state === 'error' ? 'No se pudo leer la foto. Prueba con otra.' : analysis.state === 'done' && !analysis.result.ok ? FAILURE[analysis.result.reason] : null;
   // Al corregir solo la línea del pellet se conserva la perspectiva; si se mueven los extremos, mandan las marcas.
   const found = reading && { full: (reading.corners[0].y + reading.corners[1].y) / 2, empty: (reading.corners[2].y + reading.corners[3].y) / 2 };
   const fraction = !manual
@@ -235,23 +238,17 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
                     : 'Marca el extremo de abajo del visor (no hace falta que la tolva esté vacía). Se recuerda.'}
               </p>
             </>
-          ) : (
+          ) : failure ? null : (
             <p role="status" className="flex items-center gap-2 text-[0.8125rem] text-ink-2">
               {analysis.state === 'working' ? (
                 <>
                   <LoaderCircle className="size-4 shrink-0 animate-spin text-olive" aria-hidden />
                   Nivelando la foto…
                 </>
-              ) : reading ? (
-                Math.abs(reading.tilt) >= 1 ? (
-                  `Foto enderezada (${Math.round(Math.abs(reading.tilt))}°). La línea marca dónde llega el pellet.`
-                ) : (
-                  'La línea marca dónde llega el pellet.'
-                )
-              ) : analysis.state === 'done' && !analysis.result.ok ? (
-                FAILURE[analysis.result.reason]
+              ) : reading && Math.abs(reading.tilt) >= 1 ? (
+                `Foto enderezada (${Math.round(Math.abs(reading.tilt))}°). La línea marca dónde llega el pellet.`
               ) : (
-                'No se pudo leer la foto. Prueba con otra.'
+                'La línea marca dónde llega el pellet.'
               )}
             </p>
           )}
@@ -314,6 +311,11 @@ function PhotoLevel({ onClose, onResult }: { onClose: () => void; onResult: (per
             ))}
           </div>
 
+          {!manual && failure && (
+            <p role="alert" className="text-sm text-rust">
+              {failure}
+            </p>
+          )}
           <div className="flex items-baseline justify-between gap-3">
             <p className="num text-3xl font-bold tracking-[-0.02em]">{percent != null ? `${percent} %` : '—'}</p>
             <p className="text-sm text-ink-2">

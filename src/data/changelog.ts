@@ -14,6 +14,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.22',
+    date: '2026-12-24',
+    summary: 'La foto de la tolva vuelve a encontrar el visor',
+    items: [
+      'Nivel con foto: la app confundía el borde de la caldera con el visor y no daba lectura. Ahora comprueba que esté cerrado por arriba y por abajo, y ajusta mejor sus extremos.',
+      'Si no consigue leer la foto, el motivo aparece debajo, junto al resultado.',
+    ],
+  },
+  {
     version: '1.21',
     date: '2026-12-22',
     summary: 'El porcentaje del cenicero, a la vista al abrirlo',

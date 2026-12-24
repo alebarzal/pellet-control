@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { detectLevel, fractionAt, type Pixels } from './windowDetect';
 
 /** Foto sintética del visor: chapa gris, junta negra con extremos redondos, granos abajo y polvo liso encima. */
-function photo(o: { level: number; tilt?: number; keystone?: number; light?: number; tint?: [number, number, number]; dust?: boolean; window?: boolean; scale?: number }): Pixels {
+function photo(o: { level: number; tilt?: number; keystone?: number; light?: number; tint?: [number, number, number]; dust?: boolean; window?: boolean; scale?: number; gasket?: boolean; strips?: boolean }): Pixels {
   const width = 450;
   const height = 800;
-  const { level, tilt = 0, keystone = 0, light = 1, tint = [1, 1, 1], dust = false, window = true, scale = 640 } = o;
+  const { level, tilt = 0, keystone = 0, light = 1, tint = [1, 1, 1], dust = false, window = true, scale = 640, gasket = true, strips = false } = o;
   const data = new Uint8ClampedArray(width * height * 4);
   const a = (tilt * Math.PI) / 180;
   let seed = 3;
@@ -25,8 +25,17 @@ function photo(o: { level: number; tilt?: number; keystone?: number; light?: num
       const r = W / 2;
       const d = Math.hypot(u, v < r ? v - r : v > 1 - r ? v - 1 + r : 0);
       let c = [80, 86, 90];
+      // Lateral de la caldera: rendija negra, canto claro y junta de la puerta, de arriba abajo de la foto.
+      if (strips) {
+        const s = x - y * 0.06;
+        if (s < 8) c = [12, 13, 14];
+        else if (s < 40) c = [104, 110, 116];
+        else if (s < 43) c = [40, 43, 45];
+        else if (x + y * 0.06 > 440) c = [150, 146, 138];
+        else if (Math.abs(x + y * 0.06 - 405) < 1.5) c = [40, 43, 45];
+      }
       if (window && d < r) {
-        if (d > r - 0.0056) c = [32, 34, 36];
+        if (gasket && d > r - 0.0056) c = [32, 34, 36];
         else if ((v - 0.0056) / (1 - 0.0112) < level) {
           const g = 0.65 + 0.6 * grain[(Math.floor((u + 1) * 250) % 64) + 64 * Math.floor(v * 250)];
           c = [150 * g, 108 * g, 74 * g];
@@ -63,6 +72,11 @@ describe('nivel leído de la foto sin marcar nada', () => {
     expect(Math.abs(level(photo({ level: 0.5, dust: true })).fraction - 0.5)).toBeLessThan(0.015);
     expect(Math.abs(level(photo({ level: 0.5, dust: true, tint: [1.15, 1, 0.75] })).fraction - 0.5)).toBeLessThan(0.015);
     expect(Math.abs(level(photo({ level: 0.7, light: 0.5 })).fraction - 0.7)).toBeLessThan(0.015);
+  });
+
+  it('no confunde los bordes de la chapa con el visor, aunque no se vea la junta negra', () => {
+    for (const l of [0.09, 0.4, 0.8]) expect(Math.abs(level(photo({ level: l, strips: true, gasket: false })).fraction - l)).toBeLessThan(0.02);
+    expect(detectLevel(photo({ level: 0.5, strips: true, window: false }))).toEqual({ ok: false, reason: 'no-window' });
   });
 
   it('tolva por encima del visor: lleno', () => {

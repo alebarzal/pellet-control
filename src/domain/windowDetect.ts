@@ -1,8 +1,8 @@
 /**
  * Lee el nivel de pellet en una foto del visor de la tolva sin marcar nada a mano.
  *
- * 1. Busca la junta de goma negra del visor: dos bordes largos, casi verticales, con las proporciones reales
- *    de la caldera (las mismas que caldera.glb).
+ * 1. Busca parejas de bordes largos, casi verticales, con las proporciones del visor, y se queda con la que está
+ *    cerrada por arriba y por abajo: los bordes de la chapa y de la puerta siguen de largo, los del visor no.
  * 2. Con el ancho del visor arriba y abajo deshace el giro y la perspectiva de la foto.
  * 3. Recorre el visor ya enderezado y busca dónde empiezan los granos (color madera y textura). La franja
  *    gris de polvo pegada al cristal no cuenta.
@@ -153,26 +153,35 @@ interface Quad {
 
 const at = (l: { x: number; slope: number }, y: number, mid: number) => l.x + l.slope * (y - mid);
 
-function findQuad(img: Pixels): Quad | null {
+/** Candidatos que se comprueban con detalle. */
+const MAX_CANDIDATES = 24;
+
+/**
+ * Posibles visores, del más al menos probable. Con `anySign` valen también los bordes que se aclaran hacia dentro:
+ * con la tolva llena los granos son más claros que la chapa y puede que la junta negra no se vea.
+ */
+function findQuads(img: Pixels, anySign: boolean): Quad[] {
   const { width: w, height: h } = img;
   const l = luma(img);
   const edge = new Float32Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
-      edge[i] = Math.max(-1, Math.min(1, contrast(l[i - 1], l[i + 1]) / 0.16));
+      const e = Math.max(-1, Math.min(1, contrast(l[i - 1], l[i + 1]) / 0.16));
+      edge[i] = anySign ? Math.abs(e) : e;
     }
-  const lefts = strongestLines(edge, w, h, -1);
-  const rights = strongestLines(edge, w, h, 1);
+  const inward = anySign ? 1 : -1;
+  const lefts = strongestLines(edge, w, h, inward);
+  const rights = anySign ? lefts : strongestLines(edge, w, h, 1);
   const mid = h / 2;
-  let best: (Quad & { score: number }) | null = null;
+  const found: (Quad & { score: number })[] = [];
   for (const a of lefts)
     for (const b of rights) {
       const run = bestRun(h, (y) => {
         const xa = Math.round(at(a, y, mid));
         const xb = Math.round(at(b, y, mid));
         if (xb - xa < 4 || xa < 0 || xb >= w) return -1;
-        return Math.min(-edge[y * w + xa], edge[y * w + xb]) - EDGE_BIAS * 0.6;
+        return Math.min(inward * edge[y * w + xa], edge[y * w + xb]) - EDGE_BIAS * 0.6;
       });
       const len = run.to - run.from;
       if (len < h * 0.2) continue;
@@ -182,7 +191,7 @@ function findQuad(img: Pixels): Quad | null {
       const off = Math.log(len / ((wt + wb) / 2) / ASPECT);
       if (Math.abs(off) > 0.42) continue;
       const score = run.score * Math.exp(-((off / 0.25) ** 2) / 2);
-      if (best && score <= best.score) continue;
+      if (score <= h * 0.06) continue;
       // El visor está en medio de la chapa: a los dos lados tiene que haber la misma luz (descarta esquinas y laterales).
       let outL = 0;
       let outR = 0;
@@ -193,9 +202,17 @@ function findQuad(img: Pixels): Quad | null {
         outR += l[y * w + Math.min(w - 1, Math.round(at(b, y, mid) + gap))];
       }
       if (Math.abs(contrast(outL / 11, outR / 11)) > 0.2) continue;
-      best = { left: a, right: b, mid, top: run.from, bottom: run.to, score };
+      found.push({ left: a, right: b, mid, top: run.from, bottom: run.to, score });
     }
-  return best && best.score > h * 0.06 ? best : null;
+  found.sort((a, b) => b.score - a.score);
+  const kept: Quad[] = [];
+  const near = (p: Quad, q: Quad, y: number) =>
+    Math.abs(at(p.left, y, mid) - at(q.left, y, mid)) < 3 && Math.abs(at(p.right, y, mid) - at(q.right, y, mid)) < 3;
+  for (const q of found) {
+    if (kept.length >= MAX_CANDIDATES) break;
+    if (!kept.some((p) => near(p, q, q.top) && near(p, q, q.bottom))) kept.push(q);
+  }
+  return kept;
 }
 
 function sampler(img: Pixels) {
@@ -241,8 +258,8 @@ function fitLine(points: Point[], mid: number) {
   return line;
 }
 
-/** Ajusta los cuatro bordes con más resolución. */
-function refine(img: Pixels, q: Quad, k: number): Quad {
+/** Ajusta los cuatro bordes con más resolución. Null si no está cerrado por los dos extremos: no es el visor. */
+function refine(img: Pixels, q: Quad, k: number, anySign: boolean): Quad | null {
   const px = sampler(img);
   const lum = (x: number, y: number) => 0.299 * px(x, y, 0) + 0.587 * px(x, y, 1) + 0.114 * px(x, y, 2);
   const mid = q.mid * k;
@@ -262,7 +279,8 @@ function refine(img: Pixels, q: Quad, k: number): Quad {
       let bestV = 0.05;
       let bestX = NaN;
       for (let d = -reach; d <= reach; d += 0.5) {
-        const v = sign * contrast(lum(x + d - 1, y), lum(x + d + 1, y));
+        const c = contrast(lum(x + d - 1, y), lum(x + d + 1, y));
+        const v = anySign ? Math.abs(c) : sign * c;
         if (v > bestV) {
           bestV = v;
           bestX = x + d;
@@ -275,30 +293,77 @@ function refine(img: Pixels, q: Quad, k: number): Quad {
   left = side(left, -1);
   right = side(right, 1);
 
-  const w = at(right, (top + bottom) / 2, mid) - at(left, (top + bottom) / 2, mid);
-  const band = (y: number) => {
-    const a = at(left, y, mid);
-    const b = at(right, y, mid);
-    let s = 0;
-    for (let i = 0; i < 9; i++) s += lum(a + (b - a) * (0.34 + 0.04 * i), y);
-    return s / 9;
-  };
-  const end = (y0: number, from: number, to: number, sign: 1 | -1) => {
-    let bestV = 0.04;
-    let bestY = y0;
-    for (let y = y0 + from; y <= y0 + to; y += 0.5) {
-      const v = sign * contrast((band(y - 2) + band(y - 1)) / 2, (band(y + 1) + band(y + 2)) / 2);
-      if (v > bestV) {
-        bestV = v;
-        bestY = y;
+  const width = (y: number) => at(right, y, mid) - at(left, y, mid);
+  const w = width((top + bottom) / 2);
+  if (!(w > 3)) return null;
+  /**
+   * Luz y tono medios a una altura entre dos posiciones (0 = borde izquierdo, 1 = derecho). Promedia unas filas:
+   * con poca luz el ruido de una sola fila se confunde con el borde.
+   */
+  const tone = (y: number, from: number, to: number, rows: number) => {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let j = -rows; j <= rows; j++) {
+      const a = at(left, y + j, mid);
+      const ww = width(y + j);
+      for (let i = 0; i < 9; i++) {
+        const x = a + ww * (from + ((to - from) * i) / 8);
+        r += px(x, y + j, 0);
+        g += px(x, y + j, 1);
+        b += px(x, y + j, 2);
       }
     }
-    return bestY;
+    const n = 9 * (2 * rows + 1);
+    return { l: (0.299 * r + 0.587 * g + 0.114 * b) / n, c: (r - b) / (r + g + b + 30 * n) };
   };
-  top = end(top, -1.1 * w, 0.6 * w, -1);
-  bottom = end(bottom, -0.6 * w, 1.1 * w, 1);
-  return { left, right, mid, top, bottom };
+  /** En esa fila, entre los dos bordes se ve la misma chapa que a los lados. */
+  const isPanel = (y: number) => {
+    const m = tone(y, 0.34, 0.66, 2);
+    const p = tone(y, -0.5, -0.25, 6);
+    const s = tone(y, 1.25, 1.5, 6);
+    return Math.abs(contrast((p.l + s.l) / 2, m.l)) < 0.09 && Math.abs(m.c - (p.c + s.c) / 2) < 0.05;
+  };
+  /** Cuánto se marca un borde lateral en un tramo (0 = nada). Se promedia a lo largo para que el ruido no cuente. */
+  const edgeAlong = (line: { x: number; slope: number }, from: number, to: number) => {
+    const n = 14;
+    let best = 0;
+    for (let d = -3; d <= 3; d++) {
+      let s = 0;
+      for (let i = 0; i < n; i++) {
+        const y = from + ((to - from) * i) / (n - 1);
+        const x = at(line, y, mid) + d;
+        s += contrast(lum(x - 2, y), lum(x + 2, y)) / n;
+      }
+      best = Math.max(best, Math.abs(s));
+    }
+    return best;
+  };
+  /** Extremo del visor: lo último que no es chapa, con chapa lisa detrás y sin que sigan los bordes laterales. */
+  const end = (y0: number, out: 1 | -1) => {
+    const limit = out > 0 ? img.height - 1 : 0;
+    for (let d = 1.2 * w; d >= -0.8 * w; d -= 0.5) {
+      const y = y0 + out * d;
+      const room = Math.min(0.5 * w, out * (limit - y));
+      if (room < 0.12 * w || isPanel(y)) continue;
+      let clean = true;
+      for (let s = Math.max(2, 0.04 * w); clean && s <= room; s += 1) clean = isPanel(y + out * s);
+      if (!clean) continue;
+      const a = y + out * 0.08 * w;
+      const b = y + out * room;
+      if (Math.max(edgeAlong(left, a, b), edgeAlong(right, a, b)) > 0.09) continue;
+      return y;
+    }
+    return null;
+  };
+  const t = end(top, -1);
+  const b = end(bottom, 1);
+  if (t == null || b == null) return null;
+  return { left, right, mid, top: t, bottom: b };
 }
+
+/** El visor toca el borde de la foto: dos lados claros que se salen por arriba o por abajo. */
+const isCropped = (q: Quad, h: number) => q.top <= h * 0.01 || q.bottom >= h * 0.985;
 
 /** Color y textura de cada fila del visor enderezado, de abajo (0) a arriba. */
 function rowFeatures(img: Pixels, q: Quad, along: (v: number) => number) {
@@ -437,19 +502,31 @@ export function fractionAt({ corners: [tl, tr, br, bl] }: Pick<WindowReading, 'c
   return Math.max(0, Math.min(1, (v - GLASS_INSET) / (1 - 2 * GLASS_INSET)));
 }
 
+/** De los candidatos, el primero que de verdad es un visor (proporciones y extremos cerrados). */
+function findWindow(small: Pixels, big: Pixels): Quad | DetectFailure {
+  let cropped = false;
+  for (const anySign of [false, true]) {
+    const quads = findQuads(small, anySign);
+    for (const c of quads) {
+      const q = refine(big, c, big.height / small.height, anySign);
+      if (!q) continue;
+      const wt = at(q.right, q.top, q.mid) - at(q.left, q.top, q.mid);
+      const wb = at(q.right, q.bottom, q.mid) - at(q.left, q.bottom, q.mid);
+      if (wt > 3 && wb > 3 && Math.abs(Math.log((q.bottom - q.top) / ((wt + wb) / 2) / ASPECT)) <= 0.42) return q;
+    }
+    if (!anySign) cropped = quads.length > 0 && isCropped(quads[0], small.height);
+  }
+  return cropped ? 'cropped' : 'no-window';
+}
+
 export function detectLevel(photo: Pixels): DetectResult {
   const small = shrink(photo, SEARCH_SIZE);
-  const found = findQuad(small);
-  if (!found) return { ok: false, reason: 'no-window' };
   const big = shrink(photo, MEASURE_SIZE);
-  const q = refine(big, found, big.height / small.height);
+  const q = findWindow(small, big);
+  if (typeof q === 'string') return { ok: false, reason: q };
   const { width: W, height: H } = big;
-  if (q.top < H * 0.004 || q.bottom > H * 0.996) return { ok: false, reason: 'cropped' };
-
   const wt = at(q.right, q.top, q.mid) - at(q.left, q.top, q.mid);
   const wb = at(q.right, q.bottom, q.mid) - at(q.left, q.bottom, q.mid);
-  const aspect = (q.bottom - q.top) / ((wt + wb) / 2);
-  if (!(wt > 3 && wb > 3) || Math.abs(Math.log(aspect / ASPECT)) > 0.42) return { ok: false, reason: 'no-window' };
 
   // Altura real v (0 = abajo) → fila de la foto. El extremo que se ve más estrecho está más lejos.
   const along = (v: number) => q.bottom - (q.bottom - q.top) * ((v * wb) / (v * wb + (1 - v) * wt));
