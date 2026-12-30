@@ -14,6 +14,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.25',
+    date: '2026-12-30',
+    summary: 'La foto de la tolva se guarda también desde «Añadir movimiento»',
+    items: [
+      'Al medir con foto desde Añadir → Nivel, «Guardar» cerraba el formulario sin apuntar la lectura, y la tolva seguía partiendo de la anterior. Ahora queda registrada al momento.',
+      'Cerrar una ventana abierta encima de otra ya no cierra también la de debajo.',
+    ],
+  },
+  {
     version: '1.24',
     date: '2026-12-24',
     summary: 'La foto y la caldera en 3D aciertan también con la tolva recién rellenada',

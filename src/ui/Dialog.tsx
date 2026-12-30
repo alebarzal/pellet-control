@@ -26,8 +26,13 @@ export function Dialog({
     <dialog
       ref={ref}
       className="sheet"
-      onClose={onClose}
+      // React hace llegar estos avisos también a los diálogos de fuera: sin mirar de quién son, al cerrar uno
+      // anidado (la foto dentro de un formulario) se cerraba también el formulario y se perdía lo apuntado.
+      onClose={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
       onCancel={(e) => {
+        if (e.target !== ref.current) return;
         e.preventDefault();
         onClose();
       }}

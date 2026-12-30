@@ -447,6 +447,11 @@ export function RecordForm({ kind, initial, onDone, onDelete }: Props) {
             open={photoOpen}
             onClose={() => setPhotoOpen(false)}
             onResult={(p, f) => {
+              // Lectura nueva: «Guardar X %» la registra ya, sin tener que pulsar después «Registrar».
+              if (!initial && isValidIso(date)) {
+                onDone(addRecord({ kind: 'level', date, percent: p, approximate: false, photo: f, notes: notes.trim() || 'Medido con foto' }));
+                return;
+              }
               setPercent(String(p));
               setPhotoFraction(f);
               setLastPhotoPercent(p);
